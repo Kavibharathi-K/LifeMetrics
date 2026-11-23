@@ -49,61 +49,17 @@ func (r *Repository) GetHealthConnection(ctx context.Context, userID int64, prov
 	return connection, nil
 }
 
-func (r *Repository) UpsertDailyActivity(
-	ctx context.Context,
-	userID int64,
-	activityDate time.Time,
-	steps *int64,
-	distanceMeters *float64,
-	activeEnergyKcal *float64,
-	totalCaloriesKcal *float64,
-	activeMinutes *float64,
-) error {
+func (r *Repository) UpsertDailyActivity(ctx context.Context, userID int64, activityDate time.Time, steps *int64, distanceMeters *float64, activeEnergyKcal *float64, totalCaloriesKcal *float64, activeMinutes *float64) error {
 	_, err := r.DB.Exec(ctx, `CALL health_daily_activity_upsert($1, $2, $3, $4, $5, $6, $7)`, userID, activityDate, steps, distanceMeters, activeEnergyKcal, totalCaloriesKcal, activeMinutes)
-
 	return err
 }
 
-func (r *Repository) UpsertDailyVitals(
-
-	ctx context.Context,
-	userID int64,
-	vitalDate time.Time,
-	restingHeartRateBPM *float64,
-	hrvMS *float64,
-	zone1Minutes *float64,
-	zone2Minutes *float64,
-	zone3Minutes *float64,
-	zone4Minutes *float64,
-	zone5Minutes *float64,
-
-) error {
-
+func (r *Repository) UpsertDailyVitals(ctx context.Context, userID int64, vitalDate time.Time, restingHeartRateBPM *float64, hrvMS *float64, zone1Minutes *float64, zone2Minutes *float64, zone3Minutes *float64, zone4Minutes *float64, zone5Minutes *float64) error {
 	_, err := r.DB.Exec(ctx, `CALL health_daily_vitals_upsert($1, $2, $3, $4, $5, $6, $7, $8, $9)`, userID, vitalDate, restingHeartRateBPM, hrvMS, zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes)
 	return err
-
 }
 
-func (r *Repository) UpsertSleepSession(
-	ctx context.Context,
-	userID int64,
-	googleDataPointID string,
-	startTime time.Time,
-	endTime time.Time,
-	durationMinutes float64,
-	sleepType string,
-	isNap bool,
-	isMainSleep bool,
-	processed bool,
-	manuallyEdited bool,
-	stagesStatus string,
-	externalID string,
-	minutesInSleepPeriod float64,
-	minutesAfterWakeUp float64,
-	minutesToFallAsleep float64,
-	minutesAsleep float64,
-	minutesAwake float64,
-) (int64, error) {
+func (r *Repository) UpsertSleepSession(ctx context.Context, userID int64, googleDataPointID string, startTime time.Time, endTime time.Time, durationMinutes float64, sleepType string, isNap bool, isMainSleep bool, processed bool, manuallyEdited bool, stagesStatus string, externalID string, minutesInSleepPeriod float64, minutesAfterWakeUp float64, minutesToFallAsleep float64, minutesAsleep float64, minutesAwake float64) (int64, error) {
 	var sleepSessionID int64
 
 	err := r.DB.QueryRow(ctx, `SELECT health_sleep_session_upsert(
@@ -118,14 +74,7 @@ func (r *Repository) UpsertSleepSession(
 	return sleepSessionID, nil
 }
 
-func (r *Repository) UpsertSleepStage(
-	ctx context.Context,
-	sleepSessionID int64,
-	stage string,
-	startTime time.Time,
-	endTime time.Time,
-	durationMinutes float64,
-) (int64, error) {
+func (r *Repository) UpsertSleepStage(ctx context.Context, sleepSessionID int64, stage string, startTime time.Time, endTime time.Time, durationMinutes float64) (int64, error) {
 	var sleepStageID int64
 
 	err := r.DB.QueryRow(ctx, `SELECT health_sleep_stage_upsert($1, $2, $3, $4, $5)`, sleepSessionID, stage, startTime, endTime, durationMinutes).Scan(&sleepStageID)
@@ -135,4 +84,42 @@ func (r *Repository) UpsertSleepStage(
 	}
 
 	return sleepStageID, nil
+}
+
+func (repo *Repository) GetDailyActivity(ctx context.Context, userID int64, dateFrom time.Time, dateTo time.Time) ([]DailyActivity, error) {
+	query := `
+        SELECT
+            activity_date,
+            steps,
+            distance_meters,
+            active_energy_kcal,
+            total_calories_kcal,
+            active_minutes
+        FROM get_daily_activity($1, $2, $3)
+    `
+
+	rows, err := repo.DB.Query(ctx, query, userID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	activities := make([]DailyActivity, 0)
+
+	for rows.Next() {
+		var activity DailyActivity
+
+		err := rows.Scan(&activity.ActivityDate, &activity.Steps, &activity.DistanceMeters, &activity.ActiveEnergyKcal, &activity.TotalCaloriesKcal, &activity.ActiveMinutes)
+		if err != nil {
+			return nil, err
+		}
+
+		activities = append(activities, activity)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return activities, nil
 }

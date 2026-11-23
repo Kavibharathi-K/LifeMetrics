@@ -174,6 +174,40 @@ type SleepStageSummary struct {
 	Count   string `json:"count"`
 }
 
+// Structs for data retrieval
+type DailyActivity struct {
+	ActivityDate      time.Time `json:"date"`
+	Steps             *int64    `json:"steps"`
+	DistanceMeters    *float64  `json:"distance_meters"`
+	ActiveEnergyKcal  *float64  `json:"active_energy_kcal"`
+	TotalCaloriesKcal *float64  `json:"total_calories_kcal"`
+	ActiveMinutes     *float64  `json:"active_minutes"`
+}
+
+type ActivityTrendMetrics struct {
+	TotalSteps              int64   `json:"total_steps"`
+	AverageSteps            float64 `json:"average_steps"`
+	TotalDistanceKm         float64 `json:"total_distance_km"`
+	AverageDistanceKm       float64 `json:"average_distance_km"`
+	TotalActiveEnergyKcal   float64 `json:"total_active_energy_kcal"`
+	AverageActiveEnergyKcal float64 `json:"average_active_energy_kcal"`
+}
+
+type ActivityTrendComparison struct {
+	StepsChangePercent        float64 `json:"steps_change_percent"`
+	DistanceChangePercent     float64 `json:"distance_change_percent"`
+	ActiveEnergyChangePercent float64 `json:"active_energy_change_percent"`
+}
+
+type ActivityTrendsResponse struct {
+	Period     string                  `json:"period"`
+	From       string                  `json:"from"`
+	To         string                  `json:"to"`
+	Current    ActivityTrendMetrics    `json:"current"`
+	Previous   ActivityTrendMetrics    `json:"previous"`
+	Comparison ActivityTrendComparison `json:"comparison"`
+}
+
 // FetchDailyRollup retrieves a daily rollup for one Google Health data type.
 func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataType string, action string, today time.Time) ([]byte, error) {
 	var (
@@ -233,18 +267,33 @@ func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataT
 	case "sleepYesterday":
 		yesterday := today.AddDate(0, 0, -1)
 
-		startOfYesterday := time.Date(yesterday.Year(), yesterday.Month(), yesterday.Day(), 0, 0, 0, 0, yesterday.Location())
+		startOfYesterday := time.Date(
+			yesterday.Year(),
+			yesterday.Month(),
+			yesterday.Day(),
+			0, 0, 0, 0,
+			yesterday.Location(),
+		)
+
+		// Extend the end boundary by one day.
+		endOfRange := startOfYesterday.AddDate(0, 0, 2)
 
 		startUTC := startOfYesterday.UTC()
-		endUTC := startOfYesterday.AddDate(0, 0, 1).UTC()
+		endUTC := endOfRange.UTC()
 
-		filter := fmt.Sprintf(`sleep.interval.end_time >= "%s" AND sleep.interval.end_time < "%s"`, startUTC.Format(time.RFC3339), endUTC.Format(time.RFC3339))
-
-		log.Printf("Google Health sleep filter: %s", filter)
+		filter := fmt.Sprintf(
+			`sleep.interval.end_time >= "%s" AND sleep.interval.end_time < "%s"`,
+			startUTC.Format(time.RFC3339),
+			endUTC.Format(time.RFC3339),
+		)
 
 		method = http.MethodGet
-		apiURL = fmt.Sprintf("%s/users/me/dataTypes/%s/dataPoints?filter=%s", googleHealthAPIBaseURL, dataType, url.QueryEscape(filter))
-
+		apiURL = fmt.Sprintf(
+			"%s/users/me/dataTypes/%s/dataPoints?filter=%s",
+			googleHealthAPIBaseURL,
+			dataType,
+			url.QueryEscape(filter),
+		)
 	default:
 		return nil, fmt.Errorf("unsupported Google Health API action: %s", action)
 	}
@@ -557,7 +606,7 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 		return fmt.Errorf("fetch Google Health sleep data: %w", err)
 	}
 
-	log.Printf("Raw Google Health sleep response: %s", string(response))
+	//log.Printf("Raw Google Health sleep response: %s", string(response))
 
 	var sleepResponse SleepResponse
 	if err := json.Unmarshal(response, &sleepResponse); err != nil {
@@ -577,6 +626,14 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 		endTime, err := time.Parse(time.RFC3339, sleep.Interval.EndTime)
 		if err != nil {
 			return fmt.Errorf("parse sleep end time for %s: %w", point.Name, err)
+		}
+
+		// Only process sessions that started yesterday (IST).
+		sleepDate := startTime.In(loc).Format("2006-01-02")
+		requestedDate := today.AddDate(0, 0, -1).Format("2006-01-02")
+
+		if sleepDate != requestedDate {
+			continue
 		}
 
 		durationMinutes := endTime.Sub(startTime).Minutes()
@@ -641,4 +698,54 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 	fmt.Printf("Next page token present: %t\n", sleepResponse.NextPageToken != "")
 
 	return nil
+}
+
+func calculateActivityTrendMetrics(activities []DailyActivity) ActivityTrendMetrics {
+	var metrics ActivityTrendMetrics
+
+	var stepsDays, distanceDays, energyDays int
+
+	for _, activity := range activities {
+		if activity.Steps != nil {
+			metrics.TotalSteps += *activity.Steps
+			stepsDays++
+		}
+		if activity.DistanceMeters != nil {
+			metrics.TotalDistanceKm += *activity.DistanceMeters / 1000
+			distanceDays++
+		}
+		if activity.ActiveEnergyKcal != nil {
+			metrics.TotalActiveEnergyKcal += *activity.ActiveEnergyKcal
+			energyDays++
+		}
+	}
+
+	if stepsDays > 0 {
+		metrics.AverageSteps = float64(metrics.TotalSteps) / float64(stepsDays)
+	}
+	if distanceDays > 0 {
+		metrics.AverageDistanceKm = metrics.TotalDistanceKm / float64(distanceDays)
+	}
+	if energyDays > 0 {
+		metrics.AverageActiveEnergyKcal = metrics.TotalActiveEnergyKcal / float64(energyDays)
+	}
+
+	return metrics
+}
+
+func calculatePercentageChange(current, previous float64) float64 {
+	if previous == 0 {
+		return 0
+	}
+
+	return ((current - previous) / previous) * 100
+}
+
+func calculateActivityTrendComparison(current ActivityTrendMetrics, previous ActivityTrendMetrics) ActivityTrendComparison {
+
+	return ActivityTrendComparison{
+		StepsChangePercent:        calculatePercentageChange(float64(current.TotalSteps), float64(previous.TotalSteps)),
+		DistanceChangePercent:     calculatePercentageChange(current.TotalDistanceKm, previous.TotalDistanceKm),
+		ActiveEnergyChangePercent: calculatePercentageChange(current.TotalActiveEnergyKcal, previous.TotalActiveEnergyKcal),
+	}
 }

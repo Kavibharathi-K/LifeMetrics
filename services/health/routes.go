@@ -28,5 +28,8 @@ func RegisterRoutes(r chi.Router, db *pgxpool.Pool) {
 		r.With(auth.AuthMiddleware).Post("/sync-daily-vitals", handler.SyncDailyVitalsHandler)
 		r.With(auth.AuthMiddleware).Post("/sync-sleep", handler.SyncSleepHandler)
 		r.With(auth.AuthMiddleware).Get("/connection", handler.GoogleConnectionStatusHandler)
+		r.With(auth.AuthMiddleware).Get("/get-daily-activity", handler.GetDailyActivity)
+		r.With(auth.AuthMiddleware).Get("/get-activity-history", handler.GetActivityHistory)
+		r.With(auth.AuthMiddleware).Get("/get-activity-trends", handler.GetActivityTrends)
 	})
 }

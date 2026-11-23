@@ -178,10 +178,7 @@ func (h *Handler) SyncDailyVitalsHandler(w http.ResponseWriter, r *http.Request)
 	_, _ = w.Write([]byte(`{"message":"Daily vitals response fetched successfully"}`))
 }
 
-func (h *Handler) SyncSleepHandler(
-	w http.ResponseWriter,
-	r *http.Request,
-) {
+func (h *Handler) SyncSleepHandler(w http.ResponseWriter, r *http.Request) {
 	userID, err := auth.GetUserID(r.Context())
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -233,5 +230,183 @@ func (h *Handler) GoogleConnectionStatusHandler(w http.ResponseWriter, r *http.R
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Failed to encode connection status response: %v", err)
+	}
+}
+
+func (h *Handler) GetDailyActivity(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	dateParam := r.URL.Query().Get("date")
+	if dateParam == "" {
+		http.Error(w, "date query parameter is required", http.StatusBadRequest)
+		return
+	}
+
+	activityDate, err := time.Parse("2006-01-02", dateParam)
+	if err != nil {
+		http.Error(w, "Invalid date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	activities, err := h.Repo.GetDailyActivity(ctx, userID, activityDate, activityDate)
+	if err != nil {
+		log.Printf("Failed to get daily activity for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve daily activity", http.StatusInternalServerError)
+		return
+	}
+
+	if len(activities) == 0 {
+		http.Error(w, "No activity data found for the requested date", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(activities[0]); err != nil {
+		log.Printf("Failed to encode daily activity response: %v", err)
+	}
+}
+
+func (h *Handler) GetActivityHistory(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	fromParam := r.URL.Query().Get("from")
+	toParam := r.URL.Query().Get("to")
+
+	if fromParam == "" || toParam == "" {
+		http.Error(w, "Both from and to query parameters are required", http.StatusBadRequest)
+		return
+	}
+
+	dateFrom, err := time.Parse("2006-01-02", fromParam)
+	if err != nil {
+		http.Error(w, "Invalid from date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	dateTo, err := time.Parse("2006-01-02", toParam)
+	if err != nil {
+		http.Error(w, "Invalid to date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	if dateFrom.After(dateTo) {
+		http.Error(w, "from date cannot be after to date", http.StatusBadRequest)
+		return
+	}
+
+	activities, err := h.Repo.GetDailyActivity(ctx, userID, dateFrom, dateTo)
+	if err != nil {
+		log.Printf("Failed to get activity history for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve activity history", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(activities); err != nil {
+		log.Printf("Failed to encode activity history response: %v", err)
+	}
+}
+
+func (h *Handler) GetActivityTrends(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	period := r.URL.Query().Get("period")
+
+	if period != "week" && period != "month" {
+		http.Error(w, "Invalid period. Supported values: week, month", http.StatusBadRequest)
+		return
+	}
+
+	location, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		log.Printf("Failed to load activity timezone: %v", err)
+		http.Error(w, "Failed to determine activity date", http.StatusInternalServerError)
+		return
+	}
+
+	today := time.Now().In(location)
+
+	dateTo := time.Date(
+		today.Year(),
+		today.Month(),
+		today.Day(),
+		0, 0, 0, 0,
+		location,
+	)
+
+	var dateFrom, previousFrom, previousTo time.Time
+
+	switch period {
+	case "week":
+		// Calculate the Monday of the current week.
+		daysSinceMonday := (int(dateTo.Weekday()) + 6) % 7
+		dateFrom = dateTo.AddDate(0, 0, -daysSinceMonday)
+
+		// Previous week: Monday to Sunday.
+		previousTo = dateFrom.AddDate(0, 0, -1)
+		previousFrom = previousTo.AddDate(0, 0, -6)
+
+	case "month":
+		// Current rolling 30-day period.
+		dateFrom = dateTo.AddDate(0, 0, -29)
+
+		// Previous rolling 30-day period.
+		previousTo = dateFrom.AddDate(0, 0, -1)
+		previousFrom = previousTo.AddDate(0, 0, -29)
+	}
+
+	currentActivities, err := h.Repo.GetDailyActivity(ctx, userID, dateFrom, dateTo)
+	if err != nil {
+		log.Printf("Failed to get current activity trends for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve activity trends", http.StatusInternalServerError)
+		return
+	}
+
+	previousActivities, err := h.Repo.GetDailyActivity(ctx, userID, previousFrom, previousTo)
+	if err != nil {
+		log.Printf("Failed to get previous activity trends for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve activity trends", http.StatusInternalServerError)
+		return
+	}
+
+	currentMetrics := calculateActivityTrendMetrics(currentActivities)
+	previousMetrics := calculateActivityTrendMetrics(previousActivities)
+
+	response := ActivityTrendsResponse{
+		Period:     period,
+		From:       dateFrom.Format("2006-01-02"),
+		To:         dateTo.Format("2006-01-02"),
+		Current:    currentMetrics,
+		Previous:   previousMetrics,
+		Comparison: calculateActivityTrendComparison(currentMetrics, previousMetrics),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("Failed to encode activity trends response: %v", err)
 	}
 }
