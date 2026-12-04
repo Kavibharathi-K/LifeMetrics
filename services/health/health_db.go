@@ -125,6 +125,53 @@ func (repo *Repository) GetDailyActivity(ctx context.Context, userID int64, date
 	return activities, nil
 }
 
+func (repo *Repository) GetDailyVitals(ctx context.Context, userID int64, dateFrom time.Time, dateTo time.Time) ([]DailyVitals, error) {
+	query := `
+		SELECT
+			vital_date,
+			resting_heart_rate_bpm,
+			hrv_ms,
+			heart_rate_zone_1_minutes,
+			heart_rate_zone_2_minutes,
+			heart_rate_zone_3_minutes,
+			heart_rate_zone_4_minutes,
+			heart_rate_zone_5_minutes
+		FROM get_daily_vitals($1, $2, $3)
+	`
+
+	rows, err := repo.DB.Query(ctx, query, userID, dateFrom, dateTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	vitals := make([]DailyVitals, 0)
+
+	for rows.Next() {
+		var vital DailyVitals
+		if err := rows.Scan(
+			&vital.VitalDate,
+			&vital.RestingHeartRateBPM,
+			&vital.HRVMS,
+			&vital.HeartRateZone1Minutes,
+			&vital.HeartRateZone2Minutes,
+			&vital.HeartRateZone3Minutes,
+			&vital.HeartRateZone4Minutes,
+			&vital.HeartRateZone5Minutes,
+		); err != nil {
+			return nil, err
+		}
+
+		vitals = append(vitals, vital)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return vitals, nil
+}
+
 func (repo *Repository) GetDailySleep(ctx context.Context, userID int64, sleepDate time.Time) ([]DailySleepSession, error) {
 
 	loc, err := time.LoadLocation("Asia/Kolkata")
