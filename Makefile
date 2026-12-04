@@ -5,7 +5,7 @@ include .env
 export
 endif
 
-run:
+start:
 	go run ./cmd/server
 
 port:

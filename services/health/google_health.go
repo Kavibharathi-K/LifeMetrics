@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -208,6 +210,109 @@ type ActivityTrendsResponse struct {
 	Comparison ActivityTrendComparison `json:"comparison"`
 }
 
+type DailySleepSession struct {
+	SleepSessionID       int64             `json:"sleep_session_id"`
+	GoogleDataPointID    string            `json:"google_data_point_id"`
+	StartTime            time.Time         `json:"start_time"`
+	EndTime              time.Time         `json:"end_time"`
+	DurationMinutes      float64           `json:"duration_minutes"`
+	SleepType            string            `json:"sleep_type"`
+	IsNap                bool              `json:"is_nap"`
+	IsMainSleep          bool              `json:"is_main_sleep"`
+	Processed            bool              `json:"processed"`
+	ManuallyEdited       bool              `json:"manually_edited"`
+	StagesStatus         string            `json:"stages_status"`
+	MinutesInSleepPeriod float64           `json:"minutes_in_sleep_period"`
+	MinutesAfterWakeUp   float64           `json:"minutes_after_wake_up"`
+	MinutesToFallAsleep  float64           `json:"minutes_to_fall_asleep"`
+	MinutesAsleep        float64           `json:"minutes_asleep"`
+	MinutesAwake         float64           `json:"minutes_awake"`
+	Stages               []DailySleepStage `json:"stages"`
+}
+
+type DailySleepStage struct {
+	ID              int64   `json:"id"`
+	Stage           string  `json:"stage"`
+	StartTime       UTCTime `json:"start_time"`
+	EndTime         UTCTime `json:"end_time"`
+	DurationMinutes float64 `json:"duration_minutes"`
+}
+
+type UTCTime struct {
+	time.Time
+}
+
+type SleepHistorySession struct {
+	SleepSessionID       int64     `json:"sleep_session_id"`
+	StartTime            time.Time `json:"start_time"`
+	EndTime              time.Time `json:"end_time"`
+	DurationMinutes      float64   `json:"duration_minutes"`
+	SleepType            string    `json:"sleep_type"`
+	IsNap                bool      `json:"is_nap"`
+	IsMainSleep          bool      `json:"is_main_sleep"`
+	MinutesInSleepPeriod float64   `json:"minutes_in_sleep_period"`
+	MinutesAfterWakeUp   float64   `json:"minutes_after_wake_up"`
+	MinutesToFallAsleep  float64   `json:"minutes_to_fall_asleep"`
+	MinutesAsleep        float64   `json:"minutes_asleep"`
+	MinutesAwake         float64   `json:"minutes_awake"`
+}
+
+type SleepTrendsResponse struct {
+	Period     string               `json:"period"`
+	From       string               `json:"from"`
+	To         string               `json:"to"`
+	Current    SleepTrendMetrics    `json:"current"`
+	Previous   SleepTrendMetrics    `json:"previous"`
+	Comparison SleepTrendComparison `json:"comparison"`
+}
+
+type SleepTrendMetrics struct {
+	AverageSleepDurationMinutes float64 `json:"average_sleep_duration_minutes"`
+	AverageTimeAsleepMinutes    float64 `json:"average_time_asleep_minutes"`
+
+	AverageDeepSleepMinutes  float64 `json:"average_deep_sleep_minutes"`
+	AverageLightSleepMinutes float64 `json:"average_light_sleep_minutes"`
+	AverageREMSleepMinutes   float64 `json:"average_rem_sleep_minutes"`
+	AverageAwakeMinutes      float64 `json:"average_awake_minutes"`
+
+	AverageBedtime  string `json:"average_bedtime"`
+	AverageWakeTime string `json:"average_wake_time"`
+
+	AverageNapDurationMinutes float64 `json:"average_nap_duration_minutes"`
+	AverageTotalSleepMinutes  float64 `json:"average_total_sleep_minutes"`
+
+	DaysWithSleep int `json:"days_with_sleep"`
+}
+
+type SleepTrendComparison struct {
+	SleepDurationChangePercent float64 `json:"sleep_duration_change_percent"`
+	TimeAsleepChangePercent    float64 `json:"time_asleep_change_percent"`
+
+	DeepSleepChangePercent  float64 `json:"deep_sleep_change_percent"`
+	LightSleepChangePercent float64 `json:"light_sleep_change_percent"`
+	REMSleepChangePercent   float64 `json:"rem_sleep_change_percent"`
+
+	TotalSleepChangePercent float64 `json:"total_sleep_change_percent"`
+}
+
+type DailySleepTrend struct {
+	Date string `json:"date"`
+
+	MainSleepDurationMinutes float64 `json:"main_sleep_duration_minutes"`
+	TimeAsleepMinutes        float64 `json:"time_asleep_minutes"`
+
+	DeepSleepMinutes  float64 `json:"deep_sleep_minutes"`
+	LightSleepMinutes float64 `json:"light_sleep_minutes"`
+	REMSleepMinutes   float64 `json:"rem_sleep_minutes"`
+	AwakeMinutes      float64 `json:"awake_minutes"`
+
+	NapDurationMinutes float64 `json:"nap_duration_minutes"`
+	TotalSleepMinutes  float64 `json:"total_sleep_minutes"`
+
+	Bedtime  string `json:"bedtime"`
+	WakeTime string `json:"wake_time"`
+}
+
 // FetchDailyRollup retrieves a daily rollup for one Google Health data type.
 func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataType string, action string, today time.Time) ([]byte, error) {
 	var (
@@ -267,13 +372,7 @@ func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataT
 	case "sleepYesterday":
 		yesterday := today.AddDate(0, 0, -1)
 
-		startOfYesterday := time.Date(
-			yesterday.Year(),
-			yesterday.Month(),
-			yesterday.Day(),
-			0, 0, 0, 0,
-			yesterday.Location(),
-		)
+		startOfYesterday := time.Date(yesterday.Year(), yesterday.Month(), yesterday.Day(), 0, 0, 0, 0, yesterday.Location())
 
 		// Extend the end boundary by one day.
 		endOfRange := startOfYesterday.AddDate(0, 0, 2)
@@ -281,19 +380,10 @@ func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataT
 		startUTC := startOfYesterday.UTC()
 		endUTC := endOfRange.UTC()
 
-		filter := fmt.Sprintf(
-			`sleep.interval.end_time >= "%s" AND sleep.interval.end_time < "%s"`,
-			startUTC.Format(time.RFC3339),
-			endUTC.Format(time.RFC3339),
-		)
+		filter := fmt.Sprintf(`sleep.interval.end_time >= "%s" AND sleep.interval.end_time < "%s"`, startUTC.Format(time.RFC3339), endUTC.Format(time.RFC3339))
 
 		method = http.MethodGet
-		apiURL = fmt.Sprintf(
-			"%s/users/me/dataTypes/%s/dataPoints?filter=%s",
-			googleHealthAPIBaseURL,
-			dataType,
-			url.QueryEscape(filter),
-		)
+		apiURL = fmt.Sprintf("%s/users/me/dataTypes/%s/dataPoints?filter=%s", googleHealthAPIBaseURL, dataType, url.QueryEscape(filter))
 	default:
 		return nil, fmt.Errorf("unsupported Google Health API action: %s", action)
 	}
@@ -748,4 +838,267 @@ func calculateActivityTrendComparison(current ActivityTrendMetrics, previous Act
 		DistanceChangePercent:     calculatePercentageChange(current.TotalDistanceKm, previous.TotalDistanceKm),
 		ActiveEnergyChangePercent: calculatePercentageChange(current.TotalActiveEnergyKcal, previous.TotalActiveEnergyKcal),
 	}
+}
+
+func CalculateSleepTrends(currentSessions []DailySleepSession, previousSessions []DailySleepSession, period string, fromDate time.Time, toDate time.Time) (*SleepTrendsResponse, error) {
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return nil, fmt.Errorf("failed to load timezone: %w", err)
+	}
+
+	if fromDate.After(toDate) {
+		return nil, fmt.Errorf("from date cannot be after to date")
+	}
+
+	// Calculate metrics independently for each period.
+	calculateMetrics := func(sessions []DailySleepSession) SleepTrendMetrics {
+
+		type dailySleep struct {
+			mainDuration float64
+			timeAsleep   float64
+
+			deepSleep  float64
+			lightSleep float64
+			remSleep   float64
+			awake      float64
+
+			napDuration float64
+			totalSleep  float64
+
+			bedtime  time.Time
+			wakeTime time.Time
+
+			hasMainSleep bool
+			hasNap       bool
+		}
+
+		dailyMap := make(map[string]*dailySleep)
+
+		// Group sessions by their IST start date.
+		for _, session := range sessions {
+
+			startTime := session.StartTime.UTC().In(loc)
+			endTime := session.EndTime.UTC().In(loc)
+
+			date := startTime.Format("2006-01-02")
+
+			if dailyMap[date] == nil {
+				dailyMap[date] = &dailySleep{}
+			}
+
+			daily := dailyMap[date]
+
+			// Handle naps separately.
+			if session.IsNap {
+				daily.napDuration += session.MinutesAsleep
+				daily.totalSleep += session.MinutesAsleep
+				daily.hasNap = true
+				continue
+			}
+
+			if !session.IsMainSleep {
+				continue
+			}
+
+			daily.mainDuration += session.DurationMinutes
+			daily.timeAsleep += session.MinutesAsleep
+			daily.totalSleep += session.MinutesAsleep
+			daily.hasMainSleep = true
+
+			// Aggregate sleep stages.
+			for _, stage := range session.Stages {
+				switch stage.Stage {
+				case "DEEP":
+					daily.deepSleep += stage.DurationMinutes
+
+				case "LIGHT":
+					daily.lightSleep += stage.DurationMinutes
+
+				case "REM":
+					daily.remSleep += stage.DurationMinutes
+
+				case "AWAKE":
+					daily.awake += stage.DurationMinutes
+				}
+			}
+
+			// Find earliest bedtime.
+			if daily.bedtime.IsZero() || startTime.Before(daily.bedtime) {
+				daily.bedtime = startTime
+			}
+
+			// Find latest wake-up time.
+			if daily.wakeTime.IsZero() || endTime.After(daily.wakeTime) {
+				daily.wakeTime = endTime
+			}
+		}
+
+		var metrics SleepTrendMetrics
+
+		var (
+			mainSleepDays int
+			sleepDays     int
+
+			totalMainDuration float64
+			totalTimeAsleep   float64
+
+			totalDeepSleep  float64
+			totalLightSleep float64
+			totalREMSleep   float64
+			totalAwake      float64
+
+			totalNapDuration float64
+			totalSleep       float64
+
+			bedtimes  []float64
+			wakeTimes []float64
+		)
+
+		// Aggregate daily metrics.
+		for _, daily := range dailyMap {
+
+			if daily.hasMainSleep {
+				mainSleepDays++
+
+				totalMainDuration += daily.mainDuration
+				totalTimeAsleep += daily.timeAsleep
+
+				totalDeepSleep += daily.deepSleep
+				totalLightSleep += daily.lightSleep
+				totalREMSleep += daily.remSleep
+				totalAwake += daily.awake
+
+				if !daily.bedtime.IsZero() {
+					minutes := float64(daily.bedtime.Hour()*60 + daily.bedtime.Minute())
+					bedtimes = append(bedtimes, minutes)
+				}
+
+				if !daily.wakeTime.IsZero() {
+					minutes := float64(daily.wakeTime.Hour()*60 + daily.wakeTime.Minute())
+					wakeTimes = append(wakeTimes, minutes)
+				}
+			}
+
+			if daily.hasMainSleep || daily.hasNap {
+				sleepDays++
+
+				totalNapDuration += daily.napDuration
+				totalSleep += daily.totalSleep
+			}
+		}
+
+		// Calculate main-sleep averages.
+		if mainSleepDays > 0 {
+			days := float64(mainSleepDays)
+
+			metrics.AverageSleepDurationMinutes =
+				totalMainDuration / days
+
+			metrics.AverageTimeAsleepMinutes =
+				totalTimeAsleep / days
+
+			metrics.AverageDeepSleepMinutes =
+				totalDeepSleep / days
+
+			metrics.AverageLightSleepMinutes =
+				totalLightSleep / days
+
+			metrics.AverageREMSleepMinutes =
+				totalREMSleep / days
+
+			metrics.AverageAwakeMinutes =
+				totalAwake / days
+
+			metrics.AverageBedtime =
+				calculateAverageTime(bedtimes)
+
+			metrics.AverageWakeTime =
+				calculateAverageTime(wakeTimes)
+		}
+
+		// Calculate nap and total-sleep averages.
+		if sleepDays > 0 {
+			days := float64(sleepDays)
+
+			metrics.AverageNapDurationMinutes =
+				totalNapDuration / days
+
+			metrics.AverageTotalSleepMinutes =
+				totalSleep / days
+		}
+
+		metrics.DaysWithSleep = sleepDays
+
+		return metrics
+	}
+
+	// Calculate current and previous period metrics.
+	current := calculateMetrics(currentSessions)
+	previous := calculateMetrics(previousSessions)
+
+	// Calculate percentage changes.
+	comparison := SleepTrendComparison{
+		SleepDurationChangePercent: calculatePercentageChange(current.AverageSleepDurationMinutes, previous.AverageSleepDurationMinutes),
+
+		TimeAsleepChangePercent: calculatePercentageChange(current.AverageTimeAsleepMinutes, previous.AverageTimeAsleepMinutes),
+
+		DeepSleepChangePercent: calculatePercentageChange(current.AverageDeepSleepMinutes, previous.AverageDeepSleepMinutes),
+
+		LightSleepChangePercent: calculatePercentageChange(current.AverageLightSleepMinutes, previous.AverageLightSleepMinutes),
+
+		REMSleepChangePercent: calculatePercentageChange(current.AverageREMSleepMinutes, previous.AverageREMSleepMinutes),
+
+		TotalSleepChangePercent: calculatePercentageChange(current.AverageTotalSleepMinutes, previous.AverageTotalSleepMinutes),
+	}
+
+	return &SleepTrendsResponse{
+		Period:     period,
+		From:       fromDate.In(loc).Format("2006-01-02"),
+		To:         toDate.In(loc).Format("2006-01-02"),
+		Current:    current,
+		Previous:   previous,
+		Comparison: comparison,
+	}, nil
+}
+
+func calculateAverageTime(times []float64) string {
+	if len(times) == 0 {
+		return ""
+	}
+
+	var sinSum float64
+	var cosSum float64
+
+	for _, minutes := range times {
+		angle := minutes * 2 * math.Pi / 1440
+
+		sinSum += math.Sin(angle)
+		cosSum += math.Cos(angle)
+	}
+
+	averageAngle := math.Atan2(sinSum, cosSum)
+
+	if averageAngle < 0 {
+		averageAngle += 2 * math.Pi
+	}
+
+	averageMinutes := int(math.Round(averageAngle*1440/(2*math.Pi))) % 1440
+
+	hour := averageMinutes / 60
+	minute := averageMinutes % 60
+
+	return fmt.Sprintf("%02d:%02d", hour, minute)
+}
+
+func (t *UTCTime) UnmarshalJSON(data []byte) error {
+	value := strings.Trim(string(data), `"`)
+
+	parsedTime, err := time.Parse("2006-01-02T15:04:05", value)
+	if err != nil {
+		return err
+	}
+
+	t.Time = parsedTime.UTC()
+	return nil
 }

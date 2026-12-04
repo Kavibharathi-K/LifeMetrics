@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -122,4 +123,170 @@ func (repo *Repository) GetDailyActivity(ctx context.Context, userID int64, date
 	}
 
 	return activities, nil
+}
+
+func (repo *Repository) GetDailySleep(ctx context.Context, userID int64, sleepDate time.Time) ([]DailySleepSession, error) {
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return nil, fmt.Errorf("load timezone: %w", err)
+	}
+
+	// Construct the requested date's IST boundaries.
+	startOfDay := time.Date(sleepDate.Year(), sleepDate.Month(), sleepDate.Day(), 0, 0, 0, 0, loc)
+
+	endOfDay := startOfDay.AddDate(0, 0, 1)
+
+	// Convert IST boundaries to UTC because timestamps are stored in UTC.
+	startUTC := startOfDay.UTC()
+	endUTC := endOfDay.UTC()
+
+	query := `
+		SELECT *
+		FROM get_daily_sleep($1, $2, $3)
+	`
+
+	rows, err := repo.DB.Query(ctx, query, userID, startUTC, endUTC)
+	if err != nil {
+		return nil, fmt.Errorf("query daily sleep: %w", err)
+	}
+	defer rows.Close()
+
+	sessions := make([]DailySleepSession, 0)
+
+	for rows.Next() {
+		var session DailySleepSession
+		var stagesJSON []byte
+
+		err := rows.Scan(&session.SleepSessionID, &session.GoogleDataPointID, &session.StartTime, &session.EndTime, &session.DurationMinutes, &session.SleepType, &session.IsNap, &session.IsMainSleep, &session.Processed, &session.ManuallyEdited, &session.StagesStatus, &session.MinutesInSleepPeriod, &session.MinutesAfterWakeUp, &session.MinutesToFallAsleep, &session.MinutesAsleep, &session.MinutesAwake, &stagesJSON)
+		if err != nil {
+			return nil, fmt.Errorf("scan daily sleep session: %w", err)
+		}
+
+		if err := json.Unmarshal(stagesJSON, &session.Stages); err != nil {
+			return nil, fmt.Errorf("unmarshal sleep stages for session %d: %w", session.SleepSessionID, err)
+		}
+
+		sessions = append(sessions, session)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate daily sleep sessions: %w", err)
+	}
+
+	return sessions, nil
+}
+
+func (repo *Repository) GetSleepHistory(ctx context.Context, userID int64, fromDate time.Time, toDate time.Time) ([]SleepHistorySession, error) {
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return nil, fmt.Errorf("load timezone: %w", err)
+	}
+
+	startOfRange := time.Date(fromDate.Year(), fromDate.Month(), fromDate.Day(), 0, 0, 0, 0, loc)
+
+	// Include the entire 'to' date.
+	endOfRange := time.Date(toDate.Year(), toDate.Month(), toDate.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1)
+
+	startUTC := startOfRange.UTC()
+	endUTC := endOfRange.UTC()
+
+	query := `
+		SELECT
+			sleep_session_id,
+			start_time,
+			end_time,
+			duration_minutes,
+			sleep_type,
+			is_nap,
+			is_main_sleep,
+			minutes_in_sleep_period,
+			minutes_after_wake_up,
+			minutes_to_fall_asleep,
+			minutes_asleep,
+			minutes_awake
+		FROM get_daily_sleep($1, $2, $3)
+		ORDER BY start_time DESC
+	`
+
+	rows, err := repo.DB.Query(ctx, query, userID, startUTC, endUTC)
+	if err != nil {
+		return nil, fmt.Errorf("query sleep history: %w", err)
+	}
+	defer rows.Close()
+
+	sessions := make([]SleepHistorySession, 0)
+
+	for rows.Next() {
+		var session SleepHistorySession
+
+		err := rows.Scan(&session.SleepSessionID, &session.StartTime, &session.EndTime, &session.DurationMinutes, &session.SleepType, &session.IsNap, &session.IsMainSleep, &session.MinutesInSleepPeriod, &session.MinutesAfterWakeUp, &session.MinutesToFallAsleep, &session.MinutesAsleep, &session.MinutesAwake)
+		if err != nil {
+			return nil, fmt.Errorf("scan sleep history session: %w", err)
+		}
+
+		sessions = append(sessions, session)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate sleep history: %w", err)
+	}
+
+	return sessions, nil
+}
+
+func (repo *Repository) GetSleepSessionsByDateRange(ctx context.Context, userID int64, fromDate time.Time, toDate time.Time) ([]DailySleepSession, error) {
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return nil, fmt.Errorf("failed to load timezone: %w", err)
+	}
+
+	if fromDate.After(toDate) {
+		return nil, fmt.Errorf("from date cannot be after to date")
+	}
+
+	// Convert requested IST dates into UTC boundaries.
+	startOfRange := time.Date(fromDate.Year(), fromDate.Month(), fromDate.Day(), 0, 0, 0, 0, loc)
+
+	endOfRange := time.Date(toDate.Year(), toDate.Month(), toDate.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1)
+
+	startUTC := startOfRange.UTC()
+	endUTC := endOfRange.UTC()
+
+	query := `
+        SELECT *
+        FROM get_daily_sleep($1, $2, $3)
+    `
+
+	rows, err := repo.DB.Query(ctx, query, userID, startUTC, endUTC)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch sleep sessions: %w", err)
+	}
+	defer rows.Close()
+
+	sessions := make([]DailySleepSession, 0)
+
+	for rows.Next() {
+		var session DailySleepSession
+		var stagesJSON []byte
+
+		err := rows.Scan(&session.SleepSessionID, &session.GoogleDataPointID, &session.StartTime, &session.EndTime, &session.DurationMinutes, &session.SleepType, &session.IsNap, &session.IsMainSleep, &session.Processed, &session.ManuallyEdited, &session.StagesStatus, &session.MinutesInSleepPeriod, &session.MinutesAfterWakeUp, &session.MinutesToFallAsleep, &session.MinutesAsleep, &session.MinutesAwake, &stagesJSON)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan sleep session: %w", err)
+		}
+
+		if err := json.Unmarshal(stagesJSON, &session.Stages); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal sleep stages: %w", err)
+		}
+
+		sessions = append(sessions, session)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating sleep sessions: %w", err)
+	}
+
+	return sessions, nil
 }

@@ -348,13 +348,7 @@ func (h *Handler) GetActivityTrends(w http.ResponseWriter, r *http.Request) {
 
 	today := time.Now().In(location)
 
-	dateTo := time.Date(
-		today.Year(),
-		today.Month(),
-		today.Day(),
-		0, 0, 0, 0,
-		location,
-	)
+	dateTo := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, location)
 
 	var dateFrom, previousFrom, previousTo time.Time
 
@@ -408,5 +402,190 @@ func (h *Handler) GetActivityTrends(w http.ResponseWriter, r *http.Request) {
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Failed to encode activity trends response: %v", err)
+	}
+}
+
+func (h *Handler) GetDailySleep(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Get requested date.
+	dateStr := r.URL.Query().Get("date")
+	if dateStr == "" {
+		http.Error(w, "date parameter is required (YYYY-MM-DD)", http.StatusBadRequest)
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		log.Printf("Failed to load timezone: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	sleepDate, err := time.ParseInLocation("2006-01-02", dateStr, loc)
+	if err != nil {
+		http.Error(w, "Invalid date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	// Get authenticated user ID.
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Retrieve daily sleep data.
+	sessions, err := h.Repo.GetDailySleep(ctx, userID, sleepDate)
+	if err != nil {
+		log.Printf("Failed to retrieve daily sleep for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve sleep data", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(sessions); err != nil {
+		log.Printf("Failed to encode daily sleep response: %v", err)
+	}
+}
+
+func (h *Handler) GetSleepHistory(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	fromStr := r.URL.Query().Get("from")
+	toStr := r.URL.Query().Get("to")
+
+	if fromStr == "" || toStr == "" {
+		http.Error(w, "from and to parameters are required (YYYY-MM-DD)", http.StatusBadRequest)
+		return
+	}
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		log.Printf("Failed to load timezone: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	fromDate, err := time.ParseInLocation("2006-01-02", fromStr, loc)
+	if err != nil {
+		http.Error(w, "Invalid from date. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	toDate, err := time.ParseInLocation("2006-01-02", toStr, loc)
+	if err != nil {
+		http.Error(w, "Invalid to date. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	if fromDate.After(toDate) {
+		http.Error(w, "from date cannot be after to date", http.StatusBadRequest)
+		return
+	}
+
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	sessions, err := h.Repo.GetSleepHistory(ctx, userID, fromDate, toDate)
+	if err != nil {
+		log.Printf("Failed to retrieve sleep history for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve sleep history", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(sessions); err != nil {
+		log.Printf("Failed to encode sleep history response: %v", err)
+	}
+}
+
+func (h *Handler) GetSleepTrends(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	period := r.URL.Query().Get("period")
+	if period == "" {
+		period = "week"
+	}
+
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		http.Error(w, "Failed to load timezone", http.StatusInternalServerError)
+		return
+	}
+
+	today := time.Now().In(loc)
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
+
+	var fromDate, toDate time.Time
+	var previousFromDate, previousToDate time.Time
+
+	switch period {
+	case "week":
+		// Current week: Monday to today.
+		daysSinceMonday := (int(today.Weekday()) + 6) % 7
+		fromDate = today.AddDate(0, 0, -daysSinceMonday)
+		toDate = today
+
+		// Previous week: Monday to Sunday.
+		previousToDate = fromDate.AddDate(0, 0, -1)
+		previousFromDate = previousToDate.AddDate(0, 0, -6)
+
+	case "month":
+		// Current period: rolling 30 days ending today.
+		fromDate = today.AddDate(0, 0, -29)
+		toDate = today
+
+		// Previous period: preceding 30 days.
+		previousToDate = fromDate.AddDate(0, 0, -1)
+		previousFromDate = previousToDate.AddDate(0, 0, -29)
+
+	default:
+		http.Error(w, "Invalid period. Use week or month", http.StatusBadRequest)
+		return
+	}
+
+	userID, err := auth.GetUserID(ctx)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Fetch current-period sleep sessions.
+	currentSessions, err := h.Repo.GetSleepSessionsByDateRange(ctx, userID, fromDate, toDate)
+	if err != nil {
+		log.Printf("Failed to fetch current sleep trends: %v", err)
+		http.Error(w, "Failed to fetch sleep trends", http.StatusInternalServerError)
+		return
+	}
+
+	// Fetch previous-period sleep sessions.
+	previousSessions, err := h.Repo.GetSleepSessionsByDateRange(ctx, userID, previousFromDate, previousToDate)
+	if err != nil {
+		log.Printf("Failed to fetch previous sleep trends: %v", err)
+		http.Error(w, "Failed to fetch previous sleep trends", http.StatusInternalServerError)
+		return
+	}
+
+	// Calculate current vs previous period metrics.
+	result, err := CalculateSleepTrends(currentSessions, previousSessions, period, fromDate, toDate)
+	if err != nil {
+		log.Printf("Failed to calculate sleep trends: %v", err)
+		http.Error(w, "Failed to calculate sleep trends", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		log.Printf("Failed to encode sleep trends response: %v", err)
 	}
 }
