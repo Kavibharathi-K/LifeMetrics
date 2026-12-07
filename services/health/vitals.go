@@ -1,12 +1,11 @@
 package health
 
 import (
+	"context"
 	"encoding/json"
-	"log"
-	"net/http"
+	"fmt"
+	"strconv"
 	"time"
-
-	"github.com/Kavibharathi-K/lifemetrics/services/auth"
 )
 
 type DailyVitals struct {
@@ -18,6 +17,45 @@ type DailyVitals struct {
 	HeartRateZone3Minutes *float64  `json:"heart_rate_zone_3_minutes"`
 	HeartRateZone4Minutes *float64  `json:"heart_rate_zone_4_minutes"`
 	HeartRateZone5Minutes *float64  `json:"heart_rate_zone_5_minutes"`
+}
+
+type DailyRestingHeartRateResponse struct {
+	DataPoints    []DailyRestingHeartRateDataPoint `json:"dataPoints"`
+	NextPageToken string                           `json:"nextPageToken"`
+}
+
+type DailyRestingHeartRateDataPoint struct {
+	DailyRestingHeartRate DailyRestingHeartRateValue `json:"dailyRestingHeartRate"`
+}
+
+type DailyRestingHeartRateValue struct {
+	Date struct {
+		Year  int `json:"year"`
+		Month int `json:"month"`
+		Day   int `json:"day"`
+	} `json:"date"`
+
+	BeatsPerMinute string `json:"beatsPerMinute"`
+}
+
+type DailyHRVResponse struct {
+	DataPoints    []DailyHRVDataPoint `json:"dataPoints"`
+	NextPageToken string              `json:"nextPageToken"`
+}
+
+type DailyHRVDataPoint struct {
+	DailyHeartRateVariability DailyHRVValue `json:"dailyHeartRateVariability"`
+}
+
+type DailyHRVValue struct {
+	Date struct {
+		Year  int `json:"year"`
+		Month int `json:"month"`
+		Day   int `json:"day"`
+	} `json:"date"`
+
+	AverageHRVMilliseconds     *float64 `json:"averageHeartRateVariabilityMilliseconds"`
+	DeepSleepRMSSDMilliseconds *float64 `json:"deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds"`
 }
 
 type VitalsTrendMetrics struct {
@@ -50,143 +88,86 @@ type VitalsTrendsResponse struct {
 	Comparison VitalsTrendComparison `json:"comparison"`
 }
 
-func (h *Handler) GetDailyVitals(w http.ResponseWriter, r *http.Request) {
-	userID, err := auth.GetUserID(r.Context())
+func (h *Handler) SyncDailyVitalsData(ctx context.Context, userID int64) error {
+	accessToken, err := h.GetValidAccessToken(ctx, userID)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	dateParam := r.URL.Query().Get("date")
-	if dateParam == "" {
-		http.Error(w, "date query parameter is required", http.StatusBadRequest)
-		return
-	}
-
-	vitalDate, err := time.Parse("2006-01-02", dateParam)
-	if err != nil {
-		http.Error(w, "Invalid date format. Expected YYYY-MM-DD", http.StatusBadRequest)
-		return
-	}
-
-	vitals, err := h.Repo.GetDailyVitals(r.Context(), userID, vitalDate, vitalDate)
-	if err != nil {
-		log.Printf("Failed to get daily vitals for user %d: %v", userID, err)
-		http.Error(w, "Failed to retrieve daily vitals", http.StatusInternalServerError)
-		return
-	}
-
-	if len(vitals) == 0 {
-		http.Error(w, "No vitals data found for the requested date", http.StatusNotFound)
-		return
-	}
-
-	writeVitalsJSON(w, http.StatusOK, vitals[0])
-}
-
-func (h *Handler) GetVitalsHistory(w http.ResponseWriter, r *http.Request) {
-	userID, err := auth.GetUserID(r.Context())
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	fromParam := r.URL.Query().Get("from")
-	toParam := r.URL.Query().Get("to")
-	if fromParam == "" || toParam == "" {
-		http.Error(w, "Both from and to query parameters are required", http.StatusBadRequest)
-		return
-	}
-
-	dateFrom, err := time.Parse("2006-01-02", fromParam)
-	if err != nil {
-		http.Error(w, "Invalid from date format. Expected YYYY-MM-DD", http.StatusBadRequest)
-		return
-	}
-
-	dateTo, err := time.Parse("2006-01-02", toParam)
-	if err != nil {
-		http.Error(w, "Invalid to date format. Expected YYYY-MM-DD", http.StatusBadRequest)
-		return
-	}
-
-	if dateFrom.After(dateTo) {
-		http.Error(w, "from date cannot be after to date", http.StatusBadRequest)
-		return
-	}
-
-	vitals, err := h.Repo.GetDailyVitals(r.Context(), userID, dateFrom, dateTo)
-	if err != nil {
-		log.Printf("Failed to get vitals history for user %d: %v", userID, err)
-		http.Error(w, "Failed to retrieve vitals history", http.StatusInternalServerError)
-		return
-	}
-
-	writeVitalsJSON(w, http.StatusOK, vitals)
-}
-
-func (h *Handler) GetVitalsTrends(w http.ResponseWriter, r *http.Request) {
-	userID, err := auth.GetUserID(r.Context())
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	period := r.URL.Query().Get("period")
-	if period != "week" && period != "month" {
-		http.Error(w, "Invalid period. Supported values: week, month", http.StatusBadRequest)
-		return
+		return fmt.Errorf("get valid Google Health access token: %w", err)
 	}
 
 	location, err := time.LoadLocation("Asia/Kolkata")
 	if err != nil {
-		log.Printf("Failed to load vitals timezone: %v", err)
-		http.Error(w, "Failed to determine vitals date", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("load timezone: %w", err)
 	}
 
 	today := time.Now().In(location)
-	dateTo := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, location)
+	var restingHeartRate, hrvMS *float64
 
-	var dateFrom, previousFrom, previousTo time.Time
-	switch period {
-	case "week":
-		daysSinceMonday := (int(dateTo.Weekday()) + 6) % 7
-		dateFrom = dateTo.AddDate(0, 0, -daysSinceMonday)
-		previousTo = dateFrom.AddDate(0, 0, -1)
-		previousFrom = previousTo.AddDate(0, 0, -6)
-	case "month":
-		dateFrom = dateTo.AddDate(0, 0, -29)
-		previousTo = dateFrom.AddDate(0, 0, -1)
-		previousFrom = previousTo.AddDate(0, 0, -29)
-	}
-
-	currentVitals, err := h.Repo.GetDailyVitals(r.Context(), userID, dateFrom, dateTo)
+	response, err := h.FetchHealthData(ctx, accessToken, "daily-resting-heart-rate", "list", today)
 	if err != nil {
-		log.Printf("Failed to get current vitals trends for user %d: %v", userID, err)
-		http.Error(w, "Failed to retrieve vitals trends", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("fetch daily resting heart rate: %w", err)
 	}
 
-	previousVitals, err := h.Repo.GetDailyVitals(r.Context(), userID, previousFrom, previousTo)
+	var restingHRResult DailyRestingHeartRateResponse
+	if err := json.Unmarshal(response, &restingHRResult); err != nil {
+		return fmt.Errorf("parse daily resting heart rate response: %w", err)
+	}
+
+	for _, point := range restingHRResult.DataPoints {
+		value := point.DailyRestingHeartRate
+		date := value.Date
+		if date.Year == today.Year() && date.Month == int(today.Month()) && date.Day == today.Day() {
+			bpm, err := strconv.ParseFloat(value.BeatsPerMinute, 64)
+			if err != nil {
+				return fmt.Errorf("parse resting heart rate: %w", err)
+			}
+			restingHeartRate = &bpm
+			fmt.Printf("Today's resting heart rate: %.0f BPM\n", bpm)
+			break
+		}
+	}
+
+	if restingHeartRate == nil {
+		fmt.Println("No resting heart rate data available for today")
+	}
+
+	hrvResponse, err := h.FetchHealthData(ctx, accessToken, "daily-heart-rate-variability", "list", today)
 	if err != nil {
-		log.Printf("Failed to get previous vitals trends for user %d: %v", userID, err)
-		http.Error(w, "Failed to retrieve vitals trends", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("fetch daily HRV: %w", err)
 	}
 
-	currentMetrics := calculateVitalsTrendMetrics(currentVitals)
-	previousMetrics := calculateVitalsTrendMetrics(previousVitals)
-	response := VitalsTrendsResponse{
-		Period:     period,
-		From:       dateFrom.Format("2006-01-02"),
-		To:         dateTo.Format("2006-01-02"),
-		Current:    currentMetrics,
-		Previous:   previousMetrics,
-		Comparison: calculateVitalsTrendComparison(currentMetrics, previousMetrics),
+	var hrvResult DailyHRVResponse
+	if err := json.Unmarshal(hrvResponse, &hrvResult); err != nil {
+		return fmt.Errorf("parse daily HRV response: %w", err)
 	}
 
-	writeVitalsJSON(w, http.StatusOK, response)
+	for _, point := range hrvResult.DataPoints {
+		value := point.DailyHeartRateVariability
+		date := value.Date
+		if date.Year == today.Year() && date.Month == int(today.Month()) && date.Day == today.Day() {
+			if value.AverageHRVMilliseconds == nil {
+				continue
+			}
+			hrv := *value.AverageHRVMilliseconds
+			hrvMS = &hrv
+			fmt.Printf("Today's average HRV: %.3f ms\n", hrv)
+			break
+		}
+	}
+
+	if hrvMS == nil {
+		fmt.Println("No HRV data available for today")
+	}
+
+	if restingHeartRate != nil || hrvMS != nil {
+		if err := h.Repo.UpsertDailyVitals(ctx, userID, today, restingHeartRate, hrvMS, nil, nil, nil, nil, nil); err != nil {
+			return fmt.Errorf("save daily vitals: %w", err)
+		}
+		fmt.Println("Daily vitals saved successfully")
+	} else {
+		fmt.Println("No daily vitals data available to save")
+	}
+
+	return nil
 }
 
 func calculateVitalsTrendMetrics(vitals []DailyVitals) VitalsTrendMetrics {
@@ -226,13 +207,5 @@ func calculateVitalsTrendComparison(current, previous VitalsTrendMetrics) Vitals
 		HeartRateZone3ChangePercent:   calculatePercentageChange(current.AverageHeartRateZone3Minutes, previous.AverageHeartRateZone3Minutes),
 		HeartRateZone4ChangePercent:   calculatePercentageChange(current.AverageHeartRateZone4Minutes, previous.AverageHeartRateZone4Minutes),
 		HeartRateZone5ChangePercent:   calculatePercentageChange(current.AverageHeartRateZone5Minutes, previous.AverageHeartRateZone5Minutes),
-	}
-}
-
-func writeVitalsJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		log.Printf("Failed to encode vitals response: %v", err)
 	}
 }

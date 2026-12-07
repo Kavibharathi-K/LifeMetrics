@@ -1,0 +1,252 @@
+{
+  "info": {
+    "_postman_id": "ba9857ab-d969-47af-b9d8-47092b38392e",
+    "name": "LifeMetrics Health",
+    "description": "Health module API requests for Google Health connection, synchronization, activity, sleep, and vitals. Set baseUrl and use the Login request to populate the token collection variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "date",
+      "value": "2026-12-04"
+    },
+    {
+      "key": "from",
+      "value": "2026-11-28"
+    },
+    {
+      "key": "to",
+      "value": "2026-12-04"
+    },
+    {
+      "key": "period",
+      "value": "week"
+    },
+    {
+      "key": "oauthCode",
+      "value": "REPLACE_WITH_GOOGLE_CALLBACK_CODE"
+    },
+    {
+      "key": "oauthState",
+      "value": "REPLACE_WITH_GOOGLE_CALLBACK_STATE"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication setup",
+      "item": [
+        {
+          "name": "Login (saves token)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Log in using a LifeMetrics account. On a successful response, the test script stores the returned JWT in the collection variable token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const response = pm.response.json();",
+                  "    if (response.token) {",
+                  "        pm.collectionVariables.set('token', response.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Connection and OAuth",
+      "item": [
+        {
+          "name": "Start Google Health connection",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/connect",
+            "description": "Starts the authenticated Google OAuth flow and redirects to Google. Complete authorization in a browser if Postman cannot complete the redirect-based consent flow."
+          }
+        },
+        {
+          "name": "Google OAuth callback (manual/debug)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/callback?code={{oauthCode}}&state={{oauthState}}",
+            "description": "Normally called by Google after consent. Included for debugging; code and state must be valid, unexpired values from an OAuth redirect."
+          }
+        },
+        {
+          "name": "Check Google Health connection",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/connection"
+          }
+        },
+        {
+          "name": "Test Google Health token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/test-token",
+            "description": "Checks the stored Google Health access token. The endpoint returns the access token in its text response; use only in a trusted local environment."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Synchronization",
+      "item": [
+        {
+          "name": "Sync daily activity",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/health/google/sync-daily-activity"
+          }
+        },
+        {
+          "name": "Sync daily vitals",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/health/google/sync-daily-vitals"
+          }
+        },
+        {
+          "name": "Sync sleep",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/health/google/sync-sleep"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activity retrieval",
+      "item": [
+        {
+          "name": "Get daily activity",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-daily-activity?date={{date}}"
+          }
+        },
+        {
+          "name": "Get activity history",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-activity-history?from={{from}}&to={{to}}"
+          }
+        },
+        {
+          "name": "Get activity trends",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-activity-trends?period={{period}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sleep retrieval",
+      "item": [
+        {
+          "name": "Get daily sleep",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-daily-sleep?date={{date}}"
+          }
+        },
+        {
+          "name": "Get sleep history",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-sleep-history?from={{from}}&to={{to}}"
+          }
+        },
+        {
+          "name": "Get sleep trends",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-sleep-trends?period={{period}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vitals retrieval",
+      "item": [
+        {
+          "name": "Get daily vitals",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-daily-vitals?date={{date}}"
+          }
+        },
+        {
+          "name": "Get vitals history",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-vitals-history?from={{from}}&to={{to}}"
+          }
+        },
+        {
+          "name": "Get vitals trends",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/google/get-vitals-trends?period={{period}}"
+          }
+        }
+      ]
+    }
+  ]
+}

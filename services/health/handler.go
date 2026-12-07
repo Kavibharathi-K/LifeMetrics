@@ -589,3 +589,150 @@ func (h *Handler) GetSleepTrends(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to encode sleep trends response: %v", err)
 	}
 }
+
+func (h *Handler) GetDailyVitals(w http.ResponseWriter, r *http.Request) {
+	userID, err := auth.GetUserID(r.Context())
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	dateParam := r.URL.Query().Get("date")
+	if dateParam == "" {
+		http.Error(w, "date query parameter is required", http.StatusBadRequest)
+		return
+	}
+
+	vitalDate, err := time.Parse("2006-01-02", dateParam)
+	if err != nil {
+		http.Error(w, "Invalid date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	vitals, err := h.Repo.GetDailyVitals(r.Context(), userID, vitalDate, vitalDate)
+	if err != nil {
+		log.Printf("Failed to get daily vitals for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve daily vitals", http.StatusInternalServerError)
+		return
+	}
+
+	if len(vitals) == 0 {
+		http.Error(w, "No vitals data found for the requested date", http.StatusNotFound)
+		return
+	}
+
+	writeVitalsJSON(w, http.StatusOK, vitals[0])
+}
+
+func (h *Handler) GetVitalsHistory(w http.ResponseWriter, r *http.Request) {
+	userID, err := auth.GetUserID(r.Context())
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	fromParam := r.URL.Query().Get("from")
+	toParam := r.URL.Query().Get("to")
+	if fromParam == "" || toParam == "" {
+		http.Error(w, "Both from and to query parameters are required", http.StatusBadRequest)
+		return
+	}
+
+	dateFrom, err := time.Parse("2006-01-02", fromParam)
+	if err != nil {
+		http.Error(w, "Invalid from date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	dateTo, err := time.Parse("2006-01-02", toParam)
+	if err != nil {
+		http.Error(w, "Invalid to date format. Expected YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+
+	if dateFrom.After(dateTo) {
+		http.Error(w, "from date cannot be after to date", http.StatusBadRequest)
+		return
+	}
+
+	vitals, err := h.Repo.GetDailyVitals(r.Context(), userID, dateFrom, dateTo)
+	if err != nil {
+		log.Printf("Failed to get vitals history for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve vitals history", http.StatusInternalServerError)
+		return
+	}
+
+	writeVitalsJSON(w, http.StatusOK, vitals)
+}
+
+func (h *Handler) GetVitalsTrends(w http.ResponseWriter, r *http.Request) {
+	userID, err := auth.GetUserID(r.Context())
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	period := r.URL.Query().Get("period")
+	if period != "week" && period != "month" {
+		http.Error(w, "Invalid period. Supported values: week, month", http.StatusBadRequest)
+		return
+	}
+
+	location, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		log.Printf("Failed to load vitals timezone: %v", err)
+		http.Error(w, "Failed to determine vitals date", http.StatusInternalServerError)
+		return
+	}
+
+	today := time.Now().In(location)
+	dateTo := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, location)
+
+	var dateFrom, previousFrom, previousTo time.Time
+	switch period {
+	case "week":
+		daysSinceMonday := (int(dateTo.Weekday()) + 6) % 7
+		dateFrom = dateTo.AddDate(0, 0, -daysSinceMonday)
+		previousTo = dateFrom.AddDate(0, 0, -1)
+		previousFrom = previousTo.AddDate(0, 0, -6)
+	case "month":
+		dateFrom = dateTo.AddDate(0, 0, -29)
+		previousTo = dateFrom.AddDate(0, 0, -1)
+		previousFrom = previousTo.AddDate(0, 0, -29)
+	}
+
+	currentVitals, err := h.Repo.GetDailyVitals(r.Context(), userID, dateFrom, dateTo)
+	if err != nil {
+		log.Printf("Failed to get current vitals trends for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve vitals trends", http.StatusInternalServerError)
+		return
+	}
+
+	previousVitals, err := h.Repo.GetDailyVitals(r.Context(), userID, previousFrom, previousTo)
+	if err != nil {
+		log.Printf("Failed to get previous vitals trends for user %d: %v", userID, err)
+		http.Error(w, "Failed to retrieve vitals trends", http.StatusInternalServerError)
+		return
+	}
+
+	currentMetrics := calculateVitalsTrendMetrics(currentVitals)
+	previousMetrics := calculateVitalsTrendMetrics(previousVitals)
+	response := VitalsTrendsResponse{
+		Period:     period,
+		From:       dateFrom.Format("2006-01-02"),
+		To:         dateTo.Format("2006-01-02"),
+		Current:    currentMetrics,
+		Previous:   previousMetrics,
+		Comparison: calculateVitalsTrendComparison(currentMetrics, previousMetrics),
+	}
+
+	writeVitalsJSON(w, http.StatusOK, response)
+}
+
+func writeVitalsJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("Failed to encode vitals response: %v", err)
+	}
+}
