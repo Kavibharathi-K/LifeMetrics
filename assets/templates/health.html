@@ -1,0 +1,203 @@
+{{define "content"}}
+
+{{if eq .SubPage "health-overview"}}
+
+<section class="page-section health-page">
+
+    <div class="page-header health-page-header">
+
+        <div>
+            <p class="page-eyebrow">Daily overview</p>
+            <h1 class="section-title">Health</h1>
+            <p class="page-subtitle">
+                A snapshot of today's activity, last night's sleep, and your latest vitals.
+            </p>
+        </div>
+
+        <button id="healthSyncButton"
+                type="button"
+                disabled>
+            ↻ Sync health data
+        </button>
+
+    </div>
+
+    <div id="healthPageMessage"
+         class="page-message"
+         role="status"
+         aria-live="polite">
+    </div>
+
+    <article id="healthConnectionCard"
+             class="page-card health-connection-card"
+             aria-live="polite">
+        <div class="health-connection-indicator" aria-hidden="true"></div>
+        <div class="health-connection-copy">
+            <strong id="healthConnectionTitle">Checking Google Health connection...</strong>
+            <span id="healthConnectionDescription">Your saved health data will load here.</span>
+        </div>
+        <a id="healthConnectButton"
+           class="health-connect-button"
+           href="/health/google/connect"
+           hidden>
+            Connect Google Health
+        </a>
+        <span id="healthConnectedBadge"
+              class="health-connected-badge"
+              hidden>
+            Connected
+        </span>
+    </article>
+
+    <div class="health-metrics-grid" aria-label="Today's health metrics">
+
+        <article class="page-card health-metric-card">
+            <span class="page-label">Steps today</span>
+            <p id="healthStepsValue" class="health-metric-value">—</p>
+            <span class="health-metric-caption">Daily step count</span>
+        </article>
+
+        <article class="page-card health-metric-card">
+            <span class="page-label">Active energy</span>
+            <p id="healthEnergyValue" class="health-metric-value">—</p>
+            <span class="health-metric-caption">Calories burned</span>
+        </article>
+
+        <article class="page-card health-metric-card">
+            <span class="page-label">Resting heart rate</span>
+            <p id="healthHeartRateValue" class="health-metric-value">—</p>
+            <span class="health-metric-caption">Latest daily reading</span>
+        </article>
+
+        <article class="page-card health-metric-card">
+            <span class="page-label">Heart-rate variability</span>
+            <p id="healthHRVValue" class="health-metric-value">—</p>
+            <span class="health-metric-caption">Latest daily reading</span>
+        </article>
+
+        <article class="page-card health-metric-card">
+            <span class="page-label">Time asleep</span>
+            <p id="healthSleepValue" class="health-metric-value">—</p>
+            <span class="health-metric-caption">Last night's main sleep</span>
+        </article>
+
+    </div>
+
+    <div class="health-overview-grid">
+
+        <article class="page-card health-activity-card">
+            <div class="health-section-card-header">
+                <div>
+                    <h2 class="health-section-card-title">Activity</h2>
+                    <p id="healthStepsPeriodLabel" class="health-section-card-subtitle">Daily steps over the past week</p>
+                </div>
+                <div class="health-period-toggle"
+                     role="group"
+                     aria-label="Activity chart period">
+                    <button type="button"
+                            class="health-period-button active"
+                            data-health-period="week"
+                            aria-pressed="true">Week</button>
+                    <button type="button"
+                            class="health-period-button"
+                            data-health-period="month"
+                            aria-pressed="false">Month</button>
+                </div>
+            </div>
+
+            <div class="health-activity-summary">
+                <div>
+                    <strong id="healthActivityAverage" class="health-activity-average">—</strong>
+                    <span class="health-activity-average-caption">avg steps / day</span>
+                </div>
+                <span id="healthActivityComparison" class="health-activity-comparison" aria-live="polite">—</span>
+            </div>
+
+            <div id="healthStepsChartStatus" class="health-chart-status" role="status">Loading step history...</div>
+            <div id="healthStepsChart" class="health-chart-scroll" aria-live="polite"></div>
+        </article>
+
+        <article class="page-card health-sleep-card">
+            <div class="health-section-card-header">
+                <div>
+                    <h2 class="health-section-card-title">Sleep</h2>
+                    <p class="health-section-card-subtitle">Last night's sleep</p>
+                </div>
+            </div>
+
+            <div id="healthSleepCardDuration" class="health-sleep-duration">—</div>
+            <p class="health-sleep-duration-caption">Total time asleep</p>
+
+            <div id="healthSleepStagesStatus" class="health-sleep-stages-status" role="status"></div>
+            <div id="healthSleepStagesBar"
+                 class="health-sleep-stages-bar"
+                 role="img"
+                 aria-label="Sleep stage breakdown">
+            </div>
+            <ul id="healthSleepStageLegend" class="health-sleep-stage-legend" aria-label="Sleep stages"></ul>
+
+            <div class="health-sleep-times">
+                <div>
+                    <span>Bedtime</span>
+                    <strong id="healthSleepBedtime">—</strong>
+                </div>
+                <div>
+                    <span>Wake-up</span>
+                    <strong id="healthSleepWakeTime">—</strong>
+                </div>
+            </div>
+
+            <a class="health-sleep-trend-link" href="/health/sleep">
+                <strong>Sleep trends</strong>
+                <span>Averages and period comparisons in Sleep</span>
+            </a>
+        </article>
+
+    </div>
+
+    <article class="page-card health-vitals-card">
+        <div>
+            <h2 class="health-section-card-title">Vitals</h2>
+            <p class="health-section-card-subtitle">Latest daily readings</p>
+        </div>
+        <div class="health-vitals-grid">
+            <div class="health-vital">
+                <span>Resting heart rate</span>
+                <strong id="healthVitalsHeartRate">—</strong>
+            </div>
+            <div class="health-vital">
+                <span>Heart-rate variability</span>
+                <strong id="healthVitalsHRV">—</strong>
+            </div>
+            <div class="health-vital">
+                <span>Zone 1</span>
+                <strong id="healthVitalsZone1">—</strong>
+            </div>
+            <div class="health-vital">
+                <span>Zone 2</span>
+                <strong id="healthVitalsZone2">—</strong>
+            </div>
+        </div>
+    </article>
+
+</section>
+
+{{else}}
+
+<section class="page-section health-page">
+    <div class="page-header">
+        <div>
+            <p class="page-eyebrow">Health</p>
+            <h1 class="section-title">{{if eq .SubPage "health-activity"}}Activity{{else if eq .SubPage "health-sleep"}}Sleep{{else}}Vitals{{end}}</h1>
+            <p class="page-subtitle">This section will be available soon.</p>
+        </div>
+    </div>
+    <article class="page-card health-coming-soon">
+        <p>We're starting with your health overview. Detailed history and trends for this section will be added next.</p>
+        <a href="/health">Back to overview</a>
+    </article>
+</section>
+
+{{end}}
+
+{{end}}

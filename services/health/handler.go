@@ -43,6 +43,16 @@ func (h *Handler) GoogleConnectHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Println("Google OAuth URL:")
 	fmt.Println(authURL)
 
+	if r.Header.Get("Accept") == "application/json" {
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(map[string]string{
+			"authorization_url": authURL,
+		}); err != nil {
+			log.Printf("Failed to encode Google Health authorization URL: %v", err)
+		}
+		return
+	}
+
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
 }
 
@@ -114,9 +124,7 @@ func (h *Handler) GoogleCallbackHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/plain")
-
-	fmt.Fprintf(w, "Google Health connected successfully!\n")
+	http.Redirect(w, r, "/health", http.StatusSeeOther)
 }
 
 func (h *Handler) TestTokenHandler(w http.ResponseWriter, r *http.Request) {

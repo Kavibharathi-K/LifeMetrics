@@ -56,6 +56,8 @@ func main() {
 	r.Get("/meals", MealsPage)
 	r.Get("/goals", GoalsPage)
 	r.Get("/workout", WorkoutPage)
+	r.Get("/health", HealthPage)
+	r.Get("/health/{section}", HealthSectionPage)
 
 	// static files
 	fs := http.FileServer(http.Dir("./assets/static"))

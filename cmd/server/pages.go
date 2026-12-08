@@ -3,6 +3,8 @@ package main
 import (
 	"html/template"
 	"net/http"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func renderTemplate(w http.ResponseWriter, page string, data interface{}) {
@@ -78,4 +80,27 @@ func WorkoutPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	renderTemplate(w, "workout.html", data)
+}
+
+func HealthPage(w http.ResponseWriter, r *http.Request) {
+	renderHealthPage(w, "overview")
+}
+
+func HealthSectionPage(w http.ResponseWriter, r *http.Request) {
+	section := chi.URLParam(r, "section")
+	switch section {
+	case "activity", "sleep", "vitals":
+		renderHealthPage(w, section)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func renderHealthPage(w http.ResponseWriter, subPage string) {
+	data := map[string]interface{}{
+		"ActivePage": "health",
+		"SubPage":    "health-" + subPage,
+	}
+
+	renderTemplate(w, "health.html", data)
 }

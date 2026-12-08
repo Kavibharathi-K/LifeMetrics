@@ -36,4 +36,32 @@
 
 {{end}}
 
+{{if eq .ActivePage "health"}}
+
+<div class="sub-menu">
+
+    <a href="/health"
+       class="sub-item {{if eq .SubPage "health-overview"}}active{{end}}">
+        Overview
+    </a>
+
+    <a href="/health/activity"
+       class="sub-item {{if eq .SubPage "health-activity"}}active{{end}}">
+        Activity
+    </a>
+
+    <a href="/health/sleep"
+       class="sub-item {{if eq .SubPage "health-sleep"}}active{{end}}">
+        Sleep
+    </a>
+
+    <a href="/health/vitals"
+       class="sub-item {{if eq .SubPage "health-vitals"}}active{{end}}">
+        Vitals
+    </a>
+
+</div>
+
+{{end}}
+
 {{end}}

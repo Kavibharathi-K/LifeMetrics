@@ -48,6 +48,14 @@ window.onload = function(){
 
     subPage === "workout"
 
+    || subPage === "health-overview"
+
+    || subPage === "health-activity"
+
+    || subPage === "health-sleep"
+
+    || subPage === "health-vitals"
+
 ){
 
     if(!isAuthenticated()){
@@ -110,6 +118,12 @@ window.onload = function(){
     if(subPage === "workout"){
 
         initializeWorkoutPage()
+
+    }
+
+    if(subPage === "health-overview"){
+
+        initializeHealthOverview()
 
     }
 
