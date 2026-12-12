@@ -1,7 +1,21 @@
 let healthOverviewPeriod = "week"
+let healthOverviewSelectedDate = ""
+let healthOverviewLoadVersion = 0
 
 
 function initializeHealthOverview(){
+
+    if(
+        new URLSearchParams(location.search)
+        .get("google_health") === "connected"
+    ){
+        clearGoogleHealthReauthorizationRequired()
+        history.replaceState(
+            null,
+            "",
+            location.pathname
+        )
+    }
 
     const syncButton =
     document.getElementById(
@@ -13,7 +27,22 @@ function initializeHealthOverview(){
         "healthConnectButton"
     )
 
-    if(!syncButton || !connectButton){
+    const previousDayButton =
+    document.getElementById(
+        "healthPreviousDayButton"
+    )
+
+    const nextDayButton =
+    document.getElementById(
+        "healthNextDayButton"
+    )
+
+    if(
+        !syncButton ||
+        !connectButton ||
+        !previousDayButton ||
+        !nextDayButton
+    ){
         return
     }
 
@@ -25,6 +54,20 @@ function initializeHealthOverview(){
     connectButton.addEventListener(
         "click",
         startHealthConnection
+    )
+
+    previousDayButton.addEventListener(
+        "click",
+        function(){
+            changeHealthOverviewDate(-1)
+        }
+    )
+
+    nextDayButton.addEventListener(
+        "click",
+        function(){
+            changeHealthOverviewDate(1)
+        }
     )
 
     document
@@ -54,18 +97,181 @@ function initializeHealthOverview(){
 }
 
 
-async function loadHealthOverview(){
+function changeHealthOverviewDate(dayOffset){
 
     const today =
     getHealthTodayDate()
 
-    const yesterday =
-    addHealthDays(today, -1)
+    const nextDate =
+    addHealthDays(
+        healthOverviewSelectedDate || today,
+        dayOffset
+    )
+
+    if(nextDate > today){
+        return
+    }
+
+    healthOverviewSelectedDate = nextDate
+    loadHealthOverview()
+
+}
+
+
+function updateHealthOverviewDate(
+    selectedDate,
+    today,
+    sleepDate
+){
+
+    const dateElement =
+    document.getElementById(
+        "healthSelectedDate"
+    )
+
+    dateElement.dateTime = selectedDate
+    dateElement.textContent =
+    selectedDate === today
+        ? "Today"
+        : formatHealthOverviewDate(selectedDate)
+
+    const nextDayButton =
+    document.getElementById(
+        "healthNextDayButton"
+    )
+
+    nextDayButton.disabled =
+    selectedDate >= today
+
+    const overviewSubtitle =
+    document.getElementById(
+        "healthOverviewSubtitle"
+    )
+
+    overviewSubtitle.textContent =
+    selectedDate === today
+        ? "A snapshot of today's activity, last night's sleep, and your latest vitals."
+        : `Health details for ${formatHealthOverviewDate(selectedDate)}. Sleep is from the preceding night.`
+
+    document.getElementById(
+        "healthSleepCardDateLabel"
+    ).textContent =
+    `Sleep from the night of ${formatHealthOverviewDate(sleepDate)}`
+
+}
+
+
+function formatHealthOverviewDate(date){
+
+    return new Intl.DateTimeFormat(
+        undefined,
+        {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC"
+        }
+    ).format(
+        new Date(`${date}T00:00:00Z`)
+    )
+
+}
+
+
+function resetHealthOverviewData(){
+
+    [
+        "healthStepsValue",
+        "healthEnergyValue",
+        "healthHeartRateValue",
+        "healthHRVValue",
+        "healthSleepValue",
+        "healthSleepCardDuration"
+    ].forEach(
+        elementId => {
+            document.getElementById(
+                elementId
+            ).textContent = "—"
+        }
+    )
+
+    renderHealthVitals(null)
+
+    document.getElementById(
+        "healthSleepStagesBar"
+    ).replaceChildren()
+
+    document.getElementById(
+        "healthSleepStageLegend"
+    ).replaceChildren()
+
+    document.getElementById(
+        "healthSleepStagesStatus"
+    ).textContent =
+    "Loading sleep stages..."
+
+    document.getElementById(
+        "healthSleepBedtime"
+    ).textContent = "—"
+
+    document.getElementById(
+        "healthSleepWakeTime"
+    ).textContent = "—"
+
+    document.getElementById(
+        "healthActivityAverage"
+    ).textContent = "—"
+
+    document.getElementById(
+        "healthActivityComparison"
+    ).textContent = "—"
+
+    document.getElementById(
+        "healthStepsChart"
+    ).replaceChildren()
+
+    document.getElementById(
+        "healthStepsChartStatus"
+    ).textContent =
+    "Loading step history..."
+
+}
+
+
+async function loadHealthOverview(){
+
+    const loadVersion =
+    ++healthOverviewLoadVersion
+
+    const today =
+    getHealthTodayDate()
+
+    if(!healthOverviewSelectedDate){
+        healthOverviewSelectedDate = today
+    }
+
+    if(healthOverviewSelectedDate > today){
+        healthOverviewSelectedDate = today
+    }
+
+    const selectedDate =
+    healthOverviewSelectedDate
+
+    const sleepDate =
+    addHealthDays(selectedDate, -1)
+
+    updateHealthOverviewDate(
+        selectedDate,
+        today,
+        sleepDate
+    )
+    resetHealthOverviewData()
 
     const period =
     getHealthActivityRange(
         healthOverviewPeriod,
-        today
+        selectedDate
     )
 
     const previousPeriod =
@@ -73,14 +279,6 @@ async function loadHealthOverview(){
         period,
         healthOverviewPeriod
     )
-
-    const chartStatus =
-    document.getElementById(
-        "healthStepsChartStatus"
-    )
-
-    chartStatus.textContent =
-    "Loading step history..."
 
     const results =
     await Promise.allSettled([
@@ -94,11 +292,15 @@ async function loadHealthOverview(){
             previousPeriod.to
         ),
         getVitalsHistory(
-            today,
-            today
+            selectedDate,
+            selectedDate
         ),
-        getDailySleep(yesterday)
+        getDailySleep(sleepDate)
     ])
+
+    if(loadVersion !== healthOverviewLoadVersion){
+        return
+    }
 
     const names = [
         "connection status",
@@ -152,21 +354,22 @@ async function loadHealthOverview(){
         const activityHistory =
         activityResult.value
 
-        const todayActivity =
+        const selectedActivity =
         activityHistory.find(
             item =>
             item.date &&
-            item.date.slice(0, 10) === today
+            item.date.slice(0, 10) === selectedDate
         )
 
         renderHealthMetrics(
-            todayActivity,
+            selectedActivity,
             vitalsResult.status === "fulfilled"
                 ? vitalsResult.value[0]
                 : null,
             sleepResult.status === "fulfilled"
                 ? sleepResult.value
-                : []
+                : [],
+            sleepDate
         )
 
         renderHealthActivityChart(
@@ -188,7 +391,8 @@ async function loadHealthOverview(){
                 : null,
             sleepResult.status === "fulfilled"
                 ? sleepResult.value
-                : []
+                : [],
+            sleepDate
         )
 
         renderHealthActivityChart(
@@ -200,7 +404,9 @@ async function loadHealthOverview(){
             healthOverviewPeriod
         )
 
-        chartStatus.textContent =
+        document.getElementById(
+            "healthStepsChartStatus"
+        ).textContent =
         "Step history could not be loaded."
 
     }
@@ -219,6 +425,11 @@ async function loadHealthOverview(){
 
 
 function renderHealthConnection(connection){
+
+    if(isGoogleHealthReauthorizationRequired(connection)){
+        markGoogleHealthReauthorizationRequired()
+        return
+    }
 
     const title =
     document.getElementById(
@@ -322,7 +533,8 @@ function renderHealthConnectionError(){
 function renderHealthMetrics(
     activity,
     vitals,
-    sleepSessions
+    sleepSessions,
+    sleepDate
 ){
 
     setHealthMetric(
@@ -387,7 +599,10 @@ function renderHealthMetrics(
 
     }
 
-    renderHealthSleepCard(sleepSessions)
+    renderHealthSleepCard(
+        sleepSessions,
+        sleepDate
+    )
     renderHealthVitals(vitals)
 
 }
@@ -437,7 +652,10 @@ function setHealthMetric(
 }
 
 
-function renderHealthSleepCard(sleepSessions){
+function renderHealthSleepCard(
+    sleepSessions,
+    sleepDate
+){
 
     const mainSleepSessions =
     sleepSessions.filter(
@@ -481,7 +699,7 @@ function renderHealthSleepCard(sleepSessions){
             "healthSleepWakeTime"
         ).textContent = "—"
         status.textContent =
-        "No sleep data is available for last night."
+        `No sleep data is available for the night of ${formatHealthOverviewDate(sleepDate)}.`
         renderHealthSleepStageLegend(
             stageDefinitions,
             {},
@@ -780,8 +998,8 @@ function renderHealthActivityChart(
 
     periodLabel.textContent =
     periodName === "week"
-        ? "Daily steps over the past week"
-        : "Daily steps over the past 30 days"
+        ? `Daily steps · ${formatHealthChartDate(period.from)} – ${formatHealthChartDate(period.to)}`
+        : `Last 30 days · ${formatHealthChartDate(period.from)} – ${formatHealthChartDate(period.to)}`
 
     chart.replaceChildren()
 
@@ -1532,6 +1750,17 @@ async function syncHealthOverview(){
     )
 
     await loadHealthOverview()
+
+    if(
+        failures.some(
+            item =>
+            item.result.status === "rejected" &&
+            item.result.reason &&
+            item.result.reason.reauthorizationRequired
+        )
+    ){
+        markGoogleHealthReauthorizationRequired()
+    }
 
     if(failures.length === 0){
 

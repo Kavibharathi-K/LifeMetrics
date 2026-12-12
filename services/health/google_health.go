@@ -3,6 +3,7 @@ package health
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,78 @@ import (
 )
 
 const googleHealthAPIBaseURL = "https://health.googleapis.com/v4"
+
+type GoogleHealthAPIError struct {
+	DataType   string
+	Action     string
+	StatusCode int
+	Response   string
+}
+
+func (e *GoogleHealthAPIError) Error() string {
+	return fmt.Sprintf(
+		"Google Health API for %s using %s returned status %d: %s",
+		e.DataType,
+		e.Action,
+		e.StatusCode,
+		e.Response,
+	)
+}
+
+func (h *Handler) FetchHealthDataWithRetry(
+	ctx context.Context,
+	userID int64,
+	accessToken string,
+	dataType string,
+	action string,
+	today time.Time,
+) ([]byte, string, error) {
+	return fetchGoogleHealthWithTokenRefresh(
+		accessToken,
+		func(token string) ([]byte, error) {
+			return h.FetchHealthData(ctx, token, dataType, action, today)
+		},
+		func() (string, error) {
+			return h.RefreshAccessToken(ctx, userID)
+		},
+	)
+}
+
+func fetchGoogleHealthWithTokenRefresh(
+	accessToken string,
+	fetch func(string) ([]byte, error),
+	refresh func() (string, error),
+) ([]byte, string, error) {
+	body, err := fetch(accessToken)
+	if err == nil {
+		return body, accessToken, nil
+	}
+
+	var apiError *GoogleHealthAPIError
+	if !errors.As(err, &apiError) || apiError.StatusCode != http.StatusUnauthorized {
+		return nil, accessToken, err
+	}
+
+	refreshedToken, refreshErr := refresh()
+	if refreshErr != nil {
+		var reauthorizationError *GoogleReauthorizationRequiredError
+		if errors.As(refreshErr, &reauthorizationError) {
+			return nil, "", refreshErr
+		}
+		return nil, "", fmt.Errorf(
+			"Google rejected the saved access token (%v) and token refresh failed: %w",
+			err,
+			refreshErr,
+		)
+	}
+
+	body, err = fetch(refreshedToken)
+	if errors.As(err, &apiError) && apiError.StatusCode == http.StatusUnauthorized {
+		return nil, "", &GoogleReauthorizationRequiredError{Cause: err}
+	}
+
+	return body, refreshedToken, err
+}
 
 func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataType string, action string, today time.Time) ([]byte, error) {
 	var (
@@ -110,7 +183,12 @@ func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataT
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("Google Health API for %s using %s returned status %d: %s", dataType, action, resp.StatusCode, string(responseBody))
+		return nil, &GoogleHealthAPIError{
+			DataType:   dataType,
+			Action:     action,
+			StatusCode: resp.StatusCode,
+			Response:   string(responseBody),
+		}
 	}
 
 	return responseBody, nil

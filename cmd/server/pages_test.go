@@ -33,11 +33,32 @@ func TestHealthPagesRender(t *testing.T) {
 		path           string
 		expectedText   string
 		unexpectedText string
+		orderedText    []string
 	}{
-		{path: "/health", expectedText: "Steps today", unexpectedText: "This section will be available soon."},
-		{path: "/health/activity", expectedText: "This section will be available soon.", unexpectedText: "Steps today"},
-		{path: "/health/sleep", expectedText: "This section will be available soon.", unexpectedText: "Steps today"},
-		{path: "/health/vitals", expectedText: "This section will be available soon.", unexpectedText: "Steps today"},
+		{path: "/health", expectedText: "health-day-navigator", unexpectedText: "This section will be available soon."},
+		{
+			path:           "/health/activity",
+			expectedText:   "Period comparison",
+			unexpectedText: "health-day-navigator",
+			orderedText: []string{
+				"health-activity-metrics-grid",
+				"Period comparison",
+				"Daily activity",
+				"Selected day",
+			},
+		},
+		{
+			path:           "/health/sleep",
+			expectedText:   "Period comparison",
+			unexpectedText: "health-day-navigator",
+			orderedText: []string{
+				"health-sleep-metrics-grid",
+				"Period comparison",
+				"Daily sleep",
+				"Selected night",
+			},
+		},
+		{path: "/health/vitals", expectedText: "This section will be available soon.", unexpectedText: "health-day-navigator"},
 	}
 
 	for _, test := range tests {
@@ -56,6 +77,16 @@ func TestHealthPagesRender(t *testing.T) {
 			}
 			if strings.Contains(body, test.unexpectedText) {
 				t.Errorf("response unexpectedly contains %q", test.unexpectedText)
+			}
+
+			previousIndex := -1
+			for _, text := range test.orderedText {
+				index := strings.Index(body, text)
+				if index <= previousIndex {
+					t.Errorf("%q is missing or out of order", text)
+					break
+				}
+				previousIndex = index
 			}
 		})
 	}

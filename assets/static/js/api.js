@@ -92,9 +92,16 @@ async function apiRequest(
         }
 
 
-        throw new Error(
-            message
-        )
+        const error = new Error(message)
+        error.status = response.status
+        error.reauthorizationRequired =
+            Boolean(
+                data &&
+                typeof data === "object" &&
+                data.reauthorization_required
+            )
+
+        throw error
 
     }
 

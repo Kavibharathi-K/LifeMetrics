@@ -9,16 +9,34 @@
         <div>
             <p class="page-eyebrow">Daily overview</p>
             <h1 class="section-title">Health</h1>
-            <p class="page-subtitle">
-                A snapshot of today's activity, last night's sleep, and your latest vitals.
+            <p id="healthOverviewSubtitle" class="page-subtitle">
+                A snapshot of activity, sleep, and vitals for the selected date.
             </p>
         </div>
 
-        <button id="healthSyncButton"
-                type="button"
-                disabled>
-            ↻ Sync health data
-        </button>
+        <div class="health-overview-actions">
+            <div class="health-day-navigator" aria-label="Overview date">
+                <button id="healthPreviousDayButton"
+                        type="button"
+                        aria-label="Show previous day"
+                        title="Previous day">
+                    ‹
+                </button>
+                <time id="healthSelectedDate" aria-live="polite">Today</time>
+                <button id="healthNextDayButton"
+                        type="button"
+                        aria-label="Show next day"
+                        title="Next day"
+                        disabled>
+                    ›
+                </button>
+            </div>
+            <button id="healthSyncButton"
+                    type="button"
+                    disabled>
+                ↻ Sync health data
+            </button>
+        </div>
 
     </div>
 
@@ -49,10 +67,10 @@
         </span>
     </article>
 
-    <div class="health-metrics-grid" aria-label="Today's health metrics">
+    <div class="health-metrics-grid" aria-label="Selected day's health metrics">
 
         <article class="page-card health-metric-card">
-            <span class="page-label">Steps today</span>
+            <span class="page-label">Steps on selected day</span>
             <p id="healthStepsValue" class="health-metric-value">—</p>
             <span class="health-metric-caption">Daily step count</span>
         </article>
@@ -78,7 +96,7 @@
         <article class="page-card health-metric-card">
             <span class="page-label">Time asleep</span>
             <p id="healthSleepValue" class="health-metric-value">—</p>
-            <span class="health-metric-caption">Last night's main sleep</span>
+            <span class="health-metric-caption">Night before selected day</span>
         </article>
 
     </div>
@@ -121,12 +139,12 @@
             <div class="health-section-card-header">
                 <div>
                     <h2 class="health-section-card-title">Sleep</h2>
-                    <p class="health-section-card-subtitle">Last night's sleep</p>
+                    <p id="healthSleepCardDateLabel" class="health-section-card-subtitle">Night before selected day</p>
                 </div>
             </div>
 
             <div id="healthSleepCardDuration" class="health-sleep-duration">—</div>
-            <p class="health-sleep-duration-caption">Total time asleep</p>
+            <p id="healthSleepDurationCaption" class="health-sleep-duration-caption">Total time asleep</p>
 
             <div id="healthSleepStagesStatus" class="health-sleep-stages-status" role="status"></div>
             <div id="healthSleepStagesBar"
@@ -182,13 +200,371 @@
 
 </section>
 
+{{else if eq .SubPage "health-activity"}}
+
+<section class="page-section health-page">
+
+    <div class="page-header health-page-header">
+        <div>
+            <p class="page-eyebrow">Health · Movement</p>
+            <h1 class="section-title">Activity</h1>
+            <p class="page-subtitle">Explore your daily movement, activity totals, and changes over time.</p>
+        </div>
+        <button id="healthActivitySyncButton" type="button" disabled>
+            ↻ Sync activity
+        </button>
+    </div>
+
+    <div id="healthActivityMessage"
+         class="page-message"
+         role="status"
+         aria-live="polite">
+    </div>
+
+    <article id="healthActivityConnectionCard"
+             class="page-card health-connection-card"
+             aria-live="polite">
+        <div class="health-connection-indicator" aria-hidden="true"></div>
+        <div class="health-connection-copy">
+            <strong id="healthActivityConnectionTitle">Checking Google Health connection...</strong>
+            <span id="healthActivityConnectionDescription">Your saved activity data will load here.</span>
+        </div>
+        <a id="healthActivityConnectButton"
+           class="health-connect-button"
+           href="/health/google/connect"
+           hidden>
+            Connect Google Health
+        </a>
+        <span id="healthActivityConnectedBadge"
+              class="health-connected-badge"
+              hidden>
+            Connected
+        </span>
+    </article>
+
+    <div class="health-activity-toolbar">
+        <div>
+            <span class="health-activity-toolbar-label">Period</span>
+            <div class="health-period-toggle"
+                 role="group"
+                 aria-label="Activity period">
+                <button type="button"
+                        class="health-period-button active"
+                        data-activity-period="week"
+                        aria-pressed="true">This week</button>
+                <button type="button"
+                        class="health-period-button"
+                        data-activity-period="month"
+                        aria-pressed="false">Last 30 days</button>
+            </div>
+        </div>
+        <span id="activityDateRange" class="health-activity-date-range">Loading period...</span>
+    </div>
+
+    <div class="health-activity-metrics-grid" aria-label="Activity summary">
+        <article class="page-card health-activity-metric-card">
+            <span class="health-activity-metric-label">Total steps</span>
+            <strong id="activityTotalSteps" class="health-activity-metric-value">—</strong>
+            <span id="activityAverageSteps" class="health-activity-metric-caption">— avg / day</span>
+        </article>
+        <article class="page-card health-activity-metric-card">
+            <span class="health-activity-metric-label">Distance</span>
+            <strong id="activityTotalDistance" class="health-activity-metric-value">—</strong>
+            <span class="health-activity-metric-caption">kilometers</span>
+        </article>
+        <article class="page-card health-activity-metric-card">
+            <span class="health-activity-metric-label">Active energy</span>
+            <strong id="activityTotalEnergy" class="health-activity-metric-value">—</strong>
+            <span class="health-activity-metric-caption">kilocalories</span>
+        </article>
+        <article class="page-card health-activity-metric-card">
+            <span class="health-activity-metric-label">Active time</span>
+            <strong id="activityTotalMinutes" class="health-activity-metric-value">—</strong>
+            <span class="health-activity-metric-caption">minutes</span>
+        </article>
+        <article class="page-card health-activity-metric-card">
+            <span class="health-activity-metric-label">Total calories</span>
+            <strong id="activityTotalCalories" class="health-activity-metric-value">—</strong>
+            <span class="health-activity-metric-caption">kilocalories</span>
+        </article>
+    </div>
+
+    <section class="health-activity-comparisons" aria-labelledby="activityComparisonHeading">
+        <div class="health-activity-section-heading">
+            <div>
+                <h2 id="activityComparisonHeading">Period comparison</h2>
+                <p id="activityComparisonSubtitle">Current period compared with the previous period.</p>
+            </div>
+        </div>
+        <div class="health-activity-comparison-grid">
+            <article class="page-card health-activity-comparison-card">
+                <span>Steps</span>
+                <strong id="activityStepsChange">—</strong>
+                <small id="activityStepsComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Distance</span>
+                <strong id="activityDistanceChange">—</strong>
+                <small id="activityDistanceComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Active energy</span>
+                <strong id="activityEnergyChange">—</strong>
+                <small id="activityEnergyComparison">—</small>
+            </article>
+        </div>
+    </section>
+
+    <article class="page-card health-activity-detail-card">
+        <div class="health-section-card-header health-activity-chart-header">
+            <div>
+                <h2 class="health-section-card-title">Daily activity</h2>
+                <p id="activityChartSubtitle" class="health-section-card-subtitle">Select a day to see its details.</p>
+            </div>
+            <label class="health-activity-metric-select-label" for="activityChartMetric">
+                Show
+                <select id="activityChartMetric" class="health-activity-metric-select">
+                    <option value="steps">Steps</option>
+                    <option value="distance_meters">Distance</option>
+                    <option value="active_energy_kcal">Active energy</option>
+                    <option value="active_minutes">Active minutes</option>
+                    <option value="total_calories_kcal">Total calories</option>
+                </select>
+            </label>
+        </div>
+
+        <div id="activityChartStatus" class="health-chart-status" role="status">Loading activity history...</div>
+        <div id="activityChart" class="health-chart-scroll" aria-live="polite"></div>
+    </article>
+
+    <article class="page-card health-activity-day-card">
+        <div class="health-section-card-header">
+            <div>
+                <h2 class="health-section-card-title">Selected day</h2>
+                <p id="activitySelectedDate" class="health-section-card-subtitle">Choose a point on the chart.</p>
+            </div>
+        </div>
+        <div id="activityDayStatus" class="health-activity-day-status" role="status"></div>
+        <div class="health-activity-day-grid">
+            <div><span>Steps</span><strong id="activityDaySteps">—</strong></div>
+            <div><span>Distance</span><strong id="activityDayDistance">—</strong></div>
+            <div><span>Active energy</span><strong id="activityDayEnergy">—</strong></div>
+            <div><span>Active time</span><strong id="activityDayMinutes">—</strong></div>
+            <div><span>Total calories</span><strong id="activityDayCalories">—</strong></div>
+        </div>
+    </article>
+
+</section>
+
+{{else if eq .SubPage "health-sleep"}}
+
+<section class="page-section health-page">
+
+    <div class="page-header health-page-header">
+        <div>
+            <p class="page-eyebrow">Health · Recovery</p>
+            <h1 class="section-title">Sleep</h1>
+            <p class="page-subtitle">Explore your sleep duration, stages, and changes over time.</p>
+        </div>
+        <button id="healthSleepSyncButton" type="button" disabled>
+            ↻ Sync sleep
+        </button>
+    </div>
+
+    <div id="healthSleepMessage"
+         class="page-message"
+         role="status"
+         aria-live="polite">
+    </div>
+
+    <article id="healthSleepConnectionCard"
+             class="page-card health-connection-card"
+             aria-live="polite">
+        <div class="health-connection-indicator" aria-hidden="true"></div>
+        <div class="health-connection-copy">
+            <strong id="healthSleepConnectionTitle">Checking Google Health connection...</strong>
+            <span id="healthSleepConnectionDescription">Your saved sleep data will load here.</span>
+        </div>
+        <a id="healthSleepConnectButton"
+           class="health-connect-button"
+           href="/health/google/connect"
+           hidden>
+            Connect Google Health
+        </a>
+        <span id="healthSleepConnectedBadge"
+              class="health-connected-badge"
+              hidden>
+            Connected
+        </span>
+    </article>
+
+    <div class="health-activity-toolbar">
+        <div>
+            <span class="health-activity-toolbar-label">Period</span>
+            <div class="health-period-toggle"
+                 role="group"
+                 aria-label="Sleep period">
+                <button type="button"
+                        class="health-period-button active"
+                        data-sleep-period="week"
+                        aria-pressed="true">This week</button>
+                <button type="button"
+                        class="health-period-button"
+                        data-sleep-period="month"
+                        aria-pressed="false">Last 30 days</button>
+            </div>
+        </div>
+        <span id="sleepDateRange" class="health-activity-date-range">Loading period...</span>
+    </div>
+
+    <div class="health-sleep-metrics-grid" aria-label="Sleep period averages">
+        <article class="page-card health-sleep-metric-card">
+            <span>Average time asleep</span>
+            <strong id="sleepAverageAsleep">—</strong>
+            <small>Main sleep</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average sleep period</span>
+            <strong id="sleepAveragePeriod">—</strong>
+            <small>Main sleep duration</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Deep sleep</span>
+            <strong id="sleepAverageDeep">—</strong>
+            <small>Average per night</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Light sleep</span>
+            <strong id="sleepAverageLight">—</strong>
+            <small>Average per night</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>REM sleep</span>
+            <strong id="sleepAverageREM">—</strong>
+            <small>Average per night</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Awake</span>
+            <strong id="sleepAverageAwake">—</strong>
+            <small>Average during main sleep</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Nap duration</span>
+            <strong id="sleepAverageNap">—</strong>
+            <small>Average per sleep day</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Days with sleep</span>
+            <strong id="sleepDaysWithSleep">—</strong>
+            <small>In the selected period</small>
+        </article>
+    </div>
+
+    <div class="health-sleep-period-times" aria-label="Average sleep schedule">
+        <span>Average bedtime <strong id="sleepAverageBedtime">—</strong></span>
+        <span>Average wake-up <strong id="sleepAverageWakeTime">—</strong></span>
+        <span>Average total sleep <strong id="sleepAverageTotal">—</strong></span>
+    </div>
+
+    <section class="health-activity-comparisons" aria-labelledby="sleepComparisonHeading">
+        <div class="health-activity-section-heading">
+            <div>
+                <h2 id="sleepComparisonHeading">Period comparison</h2>
+                <p id="sleepComparisonSubtitle">Current period compared with the previous period.</p>
+            </div>
+        </div>
+        <div class="health-sleep-comparison-grid">
+            <article class="page-card health-activity-comparison-card">
+                <span>Sleep period</span>
+                <strong id="sleepPeriodChange">—</strong>
+                <small id="sleepPeriodComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Time asleep</span>
+                <strong id="sleepAsleepChange">—</strong>
+                <small id="sleepAsleepComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Deep sleep</span>
+                <strong id="sleepDeepChange">—</strong>
+                <small id="sleepDeepComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Light sleep</span>
+                <strong id="sleepLightChange">—</strong>
+                <small id="sleepLightComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>REM sleep</span>
+                <strong id="sleepREMChange">—</strong>
+                <small id="sleepREMComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Total sleep</span>
+                <strong id="sleepTotalChange">—</strong>
+                <small id="sleepTotalComparison">—</small>
+            </article>
+        </div>
+    </section>
+
+    <article class="page-card health-sleep-history-card">
+        <div class="health-section-card-header health-activity-chart-header">
+            <div>
+                <h2 class="health-section-card-title">Daily sleep</h2>
+                <p id="sleepChartSubtitle" class="health-section-card-subtitle">Select a day to see its sleep stages.</p>
+            </div>
+            <label class="health-activity-metric-select-label" for="sleepChartMetric">
+                Show
+                <select id="sleepChartMetric" class="health-activity-metric-select">
+                    <option value="time_asleep">Time asleep</option>
+                    <option value="sleep_period">Main sleep period</option>
+                    <option value="total_sleep">Total including naps</option>
+                </select>
+            </label>
+        </div>
+        <div id="sleepChartStatus" class="health-chart-status" role="status">Loading sleep history...</div>
+        <div id="sleepChart" class="health-chart-scroll" aria-live="polite"></div>
+    </article>
+
+    <article class="page-card health-sleep-selected-card">
+        <div class="health-section-card-header">
+            <div>
+                <h2 class="health-section-card-title">Selected night</h2>
+                <p id="sleepSelectedDate" class="health-section-card-subtitle">Choose a point on the chart.</p>
+            </div>
+        </div>
+        <div id="sleepSelectedStatus" class="health-activity-day-status" role="status"></div>
+        <div id="sleepSelectedStageTimeline"
+             class="health-sleep-selected-timeline"
+             role="img"
+             aria-label="Sleep stages timeline">
+        </div>
+        <ul id="sleepSelectedStageLegend"
+            class="health-sleep-selected-legend"
+            aria-label="Sleep stage durations">
+        </ul>
+        <div class="health-sleep-selected-grid">
+            <div><span>Time asleep</span><strong id="sleepSelectedAsleep">—</strong></div>
+            <div><span>Sleep period</span><strong id="sleepSelectedPeriod">—</strong></div>
+            <div><span>In sleep period</span><strong id="sleepSelectedInSleepPeriod">—</strong></div>
+            <div><span>Bedtime</span><strong id="sleepSelectedBedtime">—</strong></div>
+            <div><span>Wake-up</span><strong id="sleepSelectedWakeTime">—</strong></div>
+            <div><span>Time to fall asleep</span><strong id="sleepSelectedLatency">—</strong></div>
+            <div><span>Awake</span><strong id="sleepSelectedAwake">—</strong></div>
+            <div><span>Awake after waking</span><strong id="sleepSelectedAfterWake">—</strong></div>
+        </div>
+        <p id="sleepSelectedNaps" class="health-sleep-nap-summary"></p>
+    </article>
+
+</section>
+
 {{else}}
 
 <section class="page-section health-page">
     <div class="page-header">
         <div>
             <p class="page-eyebrow">Health</p>
-            <h1 class="section-title">{{if eq .SubPage "health-activity"}}Activity{{else if eq .SubPage "health-sleep"}}Sleep{{else}}Vitals{{end}}</h1>
+            <h1 class="section-title">{{if eq .SubPage "health-sleep"}}Sleep{{else}}Vitals{{end}}</h1>
             <p class="page-subtitle">This section will be available soon.</p>
         </div>
     </div>

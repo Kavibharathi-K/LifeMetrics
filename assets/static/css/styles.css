@@ -1143,6 +1143,55 @@ button:disabled{
     margin-bottom:18px;
 }
 
+.health-overview-actions{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.health-day-navigator{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:3px;
+    border:1px solid var(--border-color);
+    border-radius:9px;
+    background:var(--bg-secondary);
+}
+
+.health-day-navigator time{
+    min-width:105px;
+    color:var(--text-primary);
+    font-size:12px;
+    font-weight:600;
+    text-align:center;
+    white-space:nowrap;
+}
+
+.health-day-navigator button{
+    display:grid;
+    place-items:center;
+    width:32px;
+    height:32px;
+    padding:0;
+    border:0;
+    border-radius:6px;
+    color:var(--text-secondary);
+    background:transparent;
+    font-size:23px;
+    line-height:1;
+}
+
+.health-day-navigator button:hover:not(:disabled){
+    color:var(--text-primary);
+    background:var(--bg-tertiary);
+}
+
+.health-day-navigator button:disabled{
+    cursor:not-allowed;
+    opacity:.4;
+}
+
 .health-connection-card{
     flex-direction:row;
     align-items:center;
@@ -1618,6 +1667,354 @@ button:disabled{
     font-weight:600;
 }
 
+.health-activity-toolbar{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:16px;
+    margin:4px 0 16px;
+}
+
+.health-activity-toolbar > div{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.health-activity-toolbar-label{
+    color:var(--text-secondary);
+    font-size:12px;
+    font-weight:600;
+}
+
+.health-activity-date-range{
+    padding-bottom:8px;
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-metrics-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    gap:14px;
+    margin-bottom:18px;
+}
+
+.health-activity-metric-card{
+    min-width:0;
+    min-height:122px;
+    padding:16px;
+}
+
+.health-activity-metric-label{
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-metric-value{
+    overflow-wrap:anywhere;
+    margin-top:17px;
+    color:var(--text-primary);
+    font-size:25px;
+    line-height:1.1;
+}
+
+.health-activity-metric-caption{
+    margin-top:5px;
+    color:var(--text-secondary);
+    font-size:11px;
+}
+
+.health-activity-detail-card,
+.health-activity-day-card{
+    min-width:0;
+    padding:20px;
+    margin-bottom:18px;
+}
+
+.health-activity-chart-header{
+    align-items:center;
+    margin-bottom:10px;
+}
+
+.health-activity-metric-select-label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-metric-select{
+    min-width:145px;
+    padding:8px 10px;
+    border:1px solid var(--border-color);
+    border-radius:8px;
+    color:var(--text-primary);
+    background:var(--bg-secondary);
+    font:inherit;
+}
+
+.health-chart-point{
+    cursor:pointer;
+    transition:r .15s ease, fill .15s ease;
+}
+
+.health-chart-point:hover,
+.health-chart-point:focus,
+.health-chart-point.is-selected{
+    fill:#3b82f6;
+    outline:none;
+}
+
+.health-activity-comparisons{
+    margin:2px 0 18px;
+}
+
+.health-activity-section-heading{
+    margin-bottom:12px;
+}
+
+.health-activity-section-heading h2{
+    margin:0;
+    color:var(--text-primary);
+    font-size:17px;
+}
+
+.health-activity-section-heading p{
+    margin:5px 0 0;
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-comparison-grid{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:14px;
+}
+
+.health-activity-comparison-card{
+    gap:10px;
+    min-width:0;
+    padding:16px;
+}
+
+.health-activity-comparison-card > span{
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-comparison-card > strong{
+    color:var(--text-primary);
+    font-size:24px;
+}
+
+.health-activity-comparison-card > strong.positive{
+    color:#16a34a;
+}
+
+.health-activity-comparison-card > strong.negative{
+    color:#dc2626;
+}
+
+.health-activity-comparison-card > small{
+    color:var(--text-secondary);
+    font-size:11px;
+}
+
+.health-activity-day-status{
+    margin-top:12px;
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-day-grid{
+    display:grid;
+    grid-template-columns:repeat(5, minmax(0, 1fr));
+    margin-top:16px;
+}
+
+.health-activity-day-grid > div{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    min-width:0;
+    padding:8px 16px;
+    border-right:1px solid var(--border-color);
+}
+
+.health-activity-day-grid > div:first-child{
+    padding-left:0;
+}
+
+.health-activity-day-grid > div:last-child{
+    padding-right:0;
+    border-right:0;
+}
+
+.health-activity-day-grid span{
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-activity-day-grid strong{
+    overflow-wrap:anywhere;
+    color:var(--text-primary);
+    font-size:17px;
+}
+
+.health-sleep-metrics-grid{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:14px;
+    margin-bottom:14px;
+}
+
+.health-sleep-metric-card{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    min-width:0;
+    min-height:112px;
+    padding:16px;
+}
+
+.health-sleep-metric-card > span{
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-sleep-metric-card > strong{
+    overflow-wrap:anywhere;
+    color:var(--text-primary);
+    font-size:24px;
+    line-height:1.1;
+}
+
+.health-sleep-metric-card > small{
+    color:var(--text-secondary);
+    font-size:11px;
+}
+
+.health-sleep-period-times{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px 24px;
+    margin-bottom:20px;
+    padding:13px 16px;
+    border:1px solid var(--border-color);
+    border-radius:11px;
+    color:var(--text-secondary);
+    background:var(--bg-secondary);
+    font-size:12px;
+}
+
+.health-sleep-period-times strong{
+    margin-left:5px;
+    color:var(--text-primary);
+}
+
+.health-sleep-comparison-grid{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:14px;
+}
+
+.health-sleep-history-card,
+.health-sleep-selected-card{
+    min-width:0;
+    padding:20px;
+    margin-bottom:18px;
+}
+
+.health-sleep-selected-timeline{
+    display:flex;
+    overflow:hidden;
+    width:100%;
+    height:16px;
+    margin-top:16px;
+    border-radius:999px;
+    background:var(--bg-tertiary);
+}
+
+.health-sleep-selected-timeline.is-unavailable{
+    background:var(--bg-tertiary);
+}
+
+.health-sleep-selected-timeline .health-sleep-stage-segment{
+    min-width:2px;
+    height:100%;
+}
+
+.health-sleep-selected-legend{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:10px;
+    margin:13px 0 17px;
+    padding:0;
+    list-style:none;
+}
+
+.health-sleep-selected-legend li{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-width:0;
+    color:var(--text-secondary);
+    font-size:11px;
+}
+
+.health-sleep-selected-legend strong{
+    margin-left:auto;
+    color:var(--text-primary);
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.health-sleep-selected-grid{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    border-top:1px solid var(--border-color);
+}
+
+.health-sleep-selected-grid > div{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    min-width:0;
+    padding:14px 16px;
+    border-right:1px solid var(--border-color);
+    border-bottom:1px solid var(--border-color);
+}
+
+.health-sleep-selected-grid > div:nth-child(3n){
+    border-right:0;
+}
+
+.health-sleep-selected-grid > div:nth-child(3n + 1){
+    padding-left:0;
+}
+
+.health-sleep-selected-grid > div:nth-last-child(-n + 3){
+    border-bottom:0;
+}
+
+.health-sleep-selected-grid span{
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
+.health-sleep-selected-grid strong{
+    color:var(--text-primary);
+    font-size:17px;
+}
+
+.health-sleep-nap-summary{
+    margin:14px 0 0;
+    color:var(--text-secondary);
+    font-size:12px;
+}
+
 .health-coming-soon{
     max-width:620px;
     color:var(--text-secondary);
@@ -1645,6 +2042,31 @@ button:disabled{
         grid-template-columns:repeat(3, minmax(0, 1fr));
     }
 
+    .health-activity-metrics-grid{
+        grid-template-columns:repeat(3, minmax(0, 1fr));
+    }
+
+    .health-sleep-metrics-grid{
+        grid-template-columns:repeat(3, minmax(0, 1fr));
+    }
+
+    .health-sleep-comparison-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-activity-day-grid{
+        grid-template-columns:repeat(3, minmax(0, 1fr));
+        row-gap:12px;
+    }
+
+    .health-activity-day-grid > div:nth-child(3n){
+        border-right:0;
+    }
+
+    .health-activity-day-grid > div:nth-child(3n + 1){
+        padding-left:0;
+    }
+
     .health-overview-grid{
         grid-template-columns:1fr;
     }
@@ -1667,6 +2089,56 @@ button:disabled{
 
     .health-metrics-grid{
         grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-activity-metrics-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-sleep-metrics-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-sleep-selected-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-sleep-selected-grid > div:nth-child(3n){
+        border-right:1px solid var(--border-color);
+    }
+
+    .health-sleep-selected-grid > div:nth-child(2n){
+        padding-right:0;
+        border-right:0;
+    }
+
+    .health-sleep-selected-grid > div:nth-child(2n + 1){
+        padding-left:0;
+    }
+
+    .health-sleep-selected-grid > div:nth-last-child(-n + 2){
+        border-bottom:0;
+    }
+
+    .health-sleep-selected-legend{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-activity-day-grid{
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+    }
+
+    .health-activity-day-grid > div:nth-child(3n){
+        border-right:1px solid var(--border-color);
+    }
+
+    .health-activity-day-grid > div:nth-child(2n){
+        padding-right:0;
+        border-right:0;
+    }
+
+    .health-activity-day-grid > div:nth-child(2n + 1){
+        padding-left:0;
     }
 
 }
@@ -1725,6 +2197,24 @@ button:disabled{
         width:100%;
     }
 
+    .health-overview-actions{
+        width:100%;
+        align-items:stretch;
+        flex-direction:column;
+    }
+
+    .health-overview-actions > button{
+        width:100%;
+    }
+
+    .health-day-navigator{
+        justify-content:space-between;
+    }
+
+    .health-day-navigator button{
+        width:36px;
+    }
+
     .workout-header-actions{
         width:100%;
         flex-direction:column;
@@ -1732,9 +2222,46 @@ button:disabled{
 
     .nutrition-dashboard,
     .health-metrics-grid,
+    .health-activity-metrics-grid,
+    .health-sleep-metrics-grid,
     .meals-grid,
     .workout-schedule-grid{
         grid-template-columns:1fr;
+    }
+
+    .health-sleep-comparison-grid{
+        grid-template-columns:1fr;
+    }
+
+    .health-activity-toolbar,
+    .health-activity-toolbar > div{
+        align-items:flex-start;
+        flex-direction:column;
+    }
+
+    .health-activity-toolbar{
+        gap:10px;
+    }
+
+    .health-activity-date-range{
+        padding-bottom:0;
+    }
+
+    .health-activity-comparison-grid{
+        grid-template-columns:1fr;
+    }
+
+    .health-activity-chart-header{
+        align-items:flex-start;
+        flex-direction:column;
+    }
+
+    .health-activity-day-grid{
+        grid-template-columns:1fr 1fr;
+    }
+
+    .health-activity-day-grid > div:nth-child(3n){
+        border-right:1px solid var(--border-color);
     }
 
     .health-vitals-grid{

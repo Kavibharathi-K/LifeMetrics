@@ -209,7 +209,14 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 	}
 
 	today := time.Now().In(loc)
-	response, err := h.FetchHealthData(ctx, accessToken, "sleep", "sleepYesterday", today)
+	response, _, err := h.FetchHealthDataWithRetry(
+		ctx,
+		userID,
+		accessToken,
+		"sleep",
+		"sleepYesterday",
+		today,
+	)
 	if err != nil {
 		log.Printf("Failed to fetch Google Health sleep data: %v", err)
 		return fmt.Errorf("fetch Google Health sleep data: %w", err)

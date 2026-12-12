@@ -127,4 +127,16 @@ window.onload = function(){
 
     }
 
+    if(subPage === "health-activity"){
+
+        initializeHealthActivity()
+
+    }
+
+    if(subPage === "health-sleep"){
+
+        initializeHealthSleep()
+
+    }
+
 }

@@ -102,10 +102,18 @@ func (h *Handler) SyncDailyVitalsData(ctx context.Context, userID int64) error {
 	today := time.Now().In(location)
 	var restingHeartRate, hrvMS *float64
 
-	response, err := h.FetchHealthData(ctx, accessToken, "daily-resting-heart-rate", "list", today)
+	response, refreshedToken, err := h.FetchHealthDataWithRetry(
+		ctx,
+		userID,
+		accessToken,
+		"daily-resting-heart-rate",
+		"list",
+		today,
+	)
 	if err != nil {
 		return fmt.Errorf("fetch daily resting heart rate: %w", err)
 	}
+	accessToken = refreshedToken
 
 	var restingHRResult DailyRestingHeartRateResponse
 	if err := json.Unmarshal(response, &restingHRResult); err != nil {
@@ -130,7 +138,14 @@ func (h *Handler) SyncDailyVitalsData(ctx context.Context, userID int64) error {
 		fmt.Println("No resting heart rate data available for today")
 	}
 
-	hrvResponse, err := h.FetchHealthData(ctx, accessToken, "daily-heart-rate-variability", "list", today)
+	hrvResponse, _, err := h.FetchHealthDataWithRetry(
+		ctx,
+		userID,
+		accessToken,
+		"daily-heart-rate-variability",
+		"list",
+		today,
+	)
 	if err != nil {
 		return fmt.Errorf("fetch daily HRV: %w", err)
 	}

@@ -107,10 +107,18 @@ func (h *Handler) SyncDailyActivityData(ctx context.Context, userID int64) error
 	}
 
 	for _, dataType := range dataTypes {
-		body, err := h.FetchHealthData(ctx, accessToken, dataType, "dailyRollUp", today)
+		body, refreshedToken, err := h.FetchHealthDataWithRetry(
+			ctx,
+			userID,
+			accessToken,
+			dataType,
+			"dailyRollUp",
+			today,
+		)
 		if err != nil {
 			return fmt.Errorf("failed to fetch %s: %w", dataType, err)
 		}
+		accessToken = refreshedToken
 
 		var result DailyActivityResponse
 		if err := json.Unmarshal(body, &result); err != nil {

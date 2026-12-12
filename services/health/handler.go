@@ -37,11 +37,7 @@ func (h *Handler) GoogleConnectHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Printf("Starting Google Health OAuth for user_id=%d, state=%s\n", userID, state)
-
 	authURL := config.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent"))
-	fmt.Println("Google OAuth URL:")
-	fmt.Println(authURL)
 
 	if r.Header.Get("Accept") == "application/json" {
 		w.Header().Set("Content-Type", "application/json")
@@ -124,7 +120,7 @@ func (h *Handler) GoogleCallbackHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	http.Redirect(w, r, "/health", http.StatusSeeOther)
+	http.Redirect(w, r, "/health?google_health=connected", http.StatusSeeOther)
 }
 
 func (h *Handler) TestTokenHandler(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +131,7 @@ func (h *Handler) TestTokenHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, err := h.GetValidAccessToken(r.Context(), userID)
+	_, err = h.GetValidAccessToken(r.Context(), userID)
 
 	if err != nil {
 		http.Error(w, "failed to get valid access token", http.StatusInternalServerError)
@@ -144,7 +140,6 @@ func (h *Handler) TestTokenHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/plain")
 	fmt.Fprintln(w, "Google Health token is valid")
-	fmt.Fprintln(w, "Access Token:", accessToken)
 }
 
 func (h *Handler) SyncDailyActivity(w http.ResponseWriter, r *http.Request) {
@@ -158,7 +153,7 @@ func (h *Handler) SyncDailyActivity(w http.ResponseWriter, r *http.Request) {
 
 	// Synchronize daily activity data from Google Health.
 	if err := h.SyncDailyActivityData(ctx, userID); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to sync daily activity: %v", err), http.StatusInternalServerError)
+		writeHealthSyncError(w, "Failed to sync daily activity", err)
 		return
 	}
 
@@ -177,7 +172,7 @@ func (h *Handler) SyncDailyVitalsHandler(w http.ResponseWriter, r *http.Request)
 
 	err = h.SyncDailyVitalsData(r.Context(), userID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeHealthSyncError(w, "Failed to sync daily vitals", err)
 		return
 	}
 
@@ -195,7 +190,7 @@ func (h *Handler) SyncSleepHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.SyncSleepData(r.Context(), userID); err != nil {
 		log.Printf("Google Health sleep sync failed: %v", err)
-		http.Error(w, "Failed to fetch sleep data", http.StatusInternalServerError)
+		writeHealthSyncError(w, "Failed to fetch sleep data", err)
 		return
 	}
 
@@ -226,6 +221,24 @@ func (h *Handler) GoogleConnectionStatusHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	_, err = h.getValidAccessTokenForConnection(r.Context(), userID, connection)
+	if err != nil {
+		var reauthorizationError *GoogleReauthorizationRequiredError
+		if errors.As(err, &reauthorizationError) {
+			writeJSON(w, http.StatusOK, map[string]interface{}{
+				"connected":                false,
+				"provider":                 "google_health",
+				"reauthorization_required": true,
+				"error":                    reauthorizationError.Error(),
+			})
+			return
+		}
+
+		log.Printf("Failed to validate Google Health credentials: %v", err)
+		http.Error(w, "Failed to validate Google Health connection", http.StatusServiceUnavailable)
+		return
+	}
+
 	response := map[string]interface{}{
 		"connected":        true,
 		"provider":         "google_health",
@@ -233,11 +246,28 @@ func (h *Handler) GoogleConnectionStatusHandler(w http.ResponseWriter, r *http.R
 		"expires_at":       connection.ExpiresAt,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
+	writeJSON(w, http.StatusOK, response)
+}
 
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("Failed to encode connection status response: %v", err)
+func writeHealthSyncError(w http.ResponseWriter, fallback string, err error) {
+	var reauthorizationError *GoogleReauthorizationRequiredError
+	if errors.As(err, &reauthorizationError) {
+		log.Printf("Google Health requires reauthorization: %v", err)
+		writeJSON(w, http.StatusConflict, map[string]interface{}{
+			"error":                    reauthorizationError.Error(),
+			"reauthorization_required": true,
+		})
+		return
+	}
+
+	http.Error(w, fmt.Sprintf("%s: %v", fallback, err), http.StatusInternalServerError)
+}
+
+func writeJSON(w http.ResponseWriter, status int, value interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("Failed to encode JSON response: %v", err)
 	}
 }
 
