@@ -1921,7 +1921,8 @@ button:disabled{
 }
 
 .health-sleep-history-card,
-.health-sleep-selected-card{
+.health-sleep-selected-card,
+.health-vitals-selected-card{
     min-width:0;
     padding:20px;
     margin-bottom:18px;

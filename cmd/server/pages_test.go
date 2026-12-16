@@ -58,7 +58,17 @@ func TestHealthPagesRender(t *testing.T) {
 				"Selected night",
 			},
 		},
-		{path: "/health/vitals", expectedText: "This section will be available soon.", unexpectedText: "health-day-navigator"},
+		{
+			path:           "/health/vitals",
+			expectedText:   "Daily vitals",
+			unexpectedText: "health-day-navigator",
+			orderedText: []string{
+				"Vitals period averages",
+				"Period comparison",
+				"Daily vitals",
+				"Selected day",
+			},
+		},
 	}
 
 	for _, test := range tests {

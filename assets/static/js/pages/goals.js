@@ -1,4 +1,5 @@
 let goalsData = null
+let goalsLoadError = false
 
 
 async function loadGoals(){
@@ -8,7 +9,12 @@ async function loadGoals(){
         const data =
         await getLatestGoals()
 
-        if(!data) return
+        if(!data){
+            setGoalsPageMessage(
+                "No goals are saved yet. Complete this form to personalize your nutrition targets."
+            )
+            return
+        }
 
         document.querySelector(
             "[name=age]"
@@ -18,7 +24,7 @@ async function loadGoals(){
         document.querySelector(
             "[name=gender]"
         ).value =
-        data.gender
+        data.gender.toLowerCase()
 
         document.querySelector(
             "[name=height_cm]"
@@ -35,12 +41,22 @@ async function loadGoals(){
         ).value =
         data.activity_level
 
+        document.querySelector(
+            "[name=fiber_goal]"
+        ).value =
+        data.fiber_goal || 35
+
+        setGoalsPageMessage("")
     }
     catch(err){
 
         console.error(
             "Failed to load goals",
             err
+        )
+        setGoalsPageMessage(
+            err.message || "Unable to load saved goals.",
+            "error"
         )
 
     }
@@ -76,7 +92,10 @@ async function submitGoals(event){
         ),
 
         activity_level:
-        form.activity_level.value
+        form.activity_level.value,
+
+        fiber_goal:
+        Number(form.fiber_goal.value)
 
     }
 
@@ -86,23 +105,10 @@ async function submitGoals(event){
         const result =
         await saveGoals(data)
 
-        document
-        .getElementById(
-            "goals-result"
-        )
-        .innerHTML =
-
-        `
-        <strong>Targets saved</strong>
-        <br><br>
-        Calories: ${result.maintenance_calories}
-        <br>
-        Protein: ${result.protein_goal} g
-        <br>
-        Carbs: ${result.carb_goal} g
-        <br>
-        Fat: ${result.fat_goal} g
-        `
+        document.getElementById("goals-result").textContent =
+            `Targets saved: ${result.maintenance_calories} kcal, ` +
+            `${result.protein_goal} g protein, ${result.carb_goal} g carbs, ` +
+            `${result.fat_goal} g fat, ${result.fiber_goal} g fiber.`
 
         setGoalsPageMessage(
             "Your goals were saved successfully.",
@@ -116,6 +122,10 @@ async function submitGoals(event){
             "Failed to save goals",
             err
         )
+        setGoalsPageMessage(
+            err.message || "Unable to save your goals.",
+            "error"
+        )
 
     }
 
@@ -124,10 +134,18 @@ async function submitGoals(event){
 
 async function loadMacroGoals(){
 
+    goalsData = null
+    goalsLoadError = false
+
     try{
 
         const data =
         await getLatestGoals()
+
+        if(!data){
+            goalsData = null
+            return
+        }
 
         goalsData = {
 
@@ -144,7 +162,7 @@ async function loadMacroGoals(){
             data.fat_goal,
 
             fiber:
-            data.fiber_goal || 35
+            data.fiber_goal
 
         }
 
@@ -155,6 +173,7 @@ async function loadMacroGoals(){
             "Failed to load macro goals",
             err
         )
+        goalsLoadError = true
 
     }
 

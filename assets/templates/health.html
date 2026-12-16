@@ -558,6 +558,200 @@
 
 </section>
 
+{{else if eq .SubPage "health-vitals"}}
+
+<section class="page-section health-page">
+
+    <div class="page-header health-page-header">
+        <div>
+            <p class="page-eyebrow">Health · Recovery</p>
+            <h1 class="section-title">Vitals</h1>
+            <p class="page-subtitle">Explore your resting heart rate, heart rate variability, and heart rate zones over time.</p>
+        </div>
+        <button id="healthVitalsSyncButton" type="button" disabled>
+            ↻ Sync vitals
+        </button>
+    </div>
+
+    <div id="healthVitalsMessage"
+         class="page-message"
+         role="status"
+         aria-live="polite">
+    </div>
+
+    <article id="healthVitalsConnectionCard"
+             class="page-card health-connection-card"
+             aria-live="polite">
+        <div class="health-connection-indicator" aria-hidden="true"></div>
+        <div class="health-connection-copy">
+            <strong id="healthVitalsConnectionTitle">Checking Google Health connection...</strong>
+            <span id="healthVitalsConnectionDescription">Your saved vitals data will load here.</span>
+        </div>
+        <a id="healthVitalsConnectButton"
+           class="health-connect-button"
+           href="/health/google/connect"
+           hidden>
+            Connect Google Health
+        </a>
+        <span id="healthVitalsConnectedBadge"
+              class="health-connected-badge"
+              hidden>
+            Connected
+        </span>
+    </article>
+
+    <div class="health-activity-toolbar">
+        <div>
+            <span class="health-activity-toolbar-label">Period</span>
+            <div class="health-period-toggle"
+                 role="group"
+                 aria-label="Vitals period">
+                <button type="button"
+                        class="health-period-button active"
+                        data-vitals-period="week"
+                        aria-pressed="true">This week</button>
+                <button type="button"
+                        class="health-period-button"
+                        data-vitals-period="month"
+                        aria-pressed="false">Last 30 days</button>
+            </div>
+        </div>
+        <span id="vitalsDateRange" class="health-activity-date-range">Loading period...</span>
+    </div>
+
+    <div class="health-sleep-metrics-grid" aria-label="Vitals period averages">
+        <article class="page-card health-sleep-metric-card">
+            <span>Resting heart rate</span>
+            <strong id="vitalsAverageRestingHeartRate">—</strong>
+            <small>Average beats per minute</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Heart rate variability</span>
+            <strong id="vitalsAverageHRV">—</strong>
+            <small>Average milliseconds</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Days with vitals</span>
+            <strong id="vitalsDaysWithData">—</strong>
+            <small>In the selected period</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average Zone 1</span>
+            <strong id="vitalsAverageZone1">—</strong>
+            <small>Minutes per day</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average Zone 2</span>
+            <strong id="vitalsAverageZone2">—</strong>
+            <small>Minutes per day</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average Zone 3</span>
+            <strong id="vitalsAverageZone3">—</strong>
+            <small>Minutes per day</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average Zone 4</span>
+            <strong id="vitalsAverageZone4">—</strong>
+            <small>Minutes per day</small>
+        </article>
+        <article class="page-card health-sleep-metric-card">
+            <span>Average Zone 5</span>
+            <strong id="vitalsAverageZone5">—</strong>
+            <small>Minutes per day</small>
+        </article>
+    </div>
+
+    <section class="health-activity-comparisons" aria-labelledby="vitalsComparisonHeading">
+        <div class="health-activity-section-heading">
+            <div>
+                <h2 id="vitalsComparisonHeading">Period comparison</h2>
+                <p id="vitalsComparisonSubtitle">Current period compared with the previous period.</p>
+            </div>
+        </div>
+        <div class="health-sleep-comparison-grid">
+            <article class="page-card health-activity-comparison-card">
+                <span>Resting heart rate</span>
+                <strong id="vitalsRestingHeartRateChange">—</strong>
+                <small id="vitalsRestingHeartRateComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Heart rate variability</span>
+                <strong id="vitalsHRVChange">—</strong>
+                <small id="vitalsHRVComparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Zone 1</span>
+                <strong id="vitalsZone1Change">—</strong>
+                <small id="vitalsZone1Comparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Zone 2</span>
+                <strong id="vitalsZone2Change">—</strong>
+                <small id="vitalsZone2Comparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Zone 3</span>
+                <strong id="vitalsZone3Change">—</strong>
+                <small id="vitalsZone3Comparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Zone 4</span>
+                <strong id="vitalsZone4Change">—</strong>
+                <small id="vitalsZone4Comparison">—</small>
+            </article>
+            <article class="page-card health-activity-comparison-card">
+                <span>Zone 5</span>
+                <strong id="vitalsZone5Change">—</strong>
+                <small id="vitalsZone5Comparison">—</small>
+            </article>
+        </div>
+    </section>
+
+    <article class="page-card health-sleep-history-card">
+        <div class="health-section-card-header health-activity-chart-header">
+            <div>
+                <h2 class="health-section-card-title">Daily vitals</h2>
+                <p id="vitalsChartSubtitle" class="health-section-card-subtitle">Select a day to see its readings.</p>
+            </div>
+            <label class="health-activity-metric-select-label" for="vitalsChartMetric">
+                Show
+                <select id="vitalsChartMetric" class="health-activity-metric-select">
+                    <option value="resting_heart_rate_bpm">Resting heart rate</option>
+                    <option value="hrv_ms">Heart rate variability</option>
+                    <option value="heart_rate_zone_1_minutes">Zone 1</option>
+                    <option value="heart_rate_zone_2_minutes">Zone 2</option>
+                    <option value="heart_rate_zone_3_minutes">Zone 3</option>
+                    <option value="heart_rate_zone_4_minutes">Zone 4</option>
+                    <option value="heart_rate_zone_5_minutes">Zone 5</option>
+                </select>
+            </label>
+        </div>
+        <div id="vitalsChartStatus" class="health-chart-status" role="status">Loading vitals history...</div>
+        <div id="vitalsChart" class="health-chart-scroll" aria-live="polite"></div>
+    </article>
+
+    <article class="page-card health-vitals-selected-card">
+        <div class="health-section-card-header">
+            <div>
+                <h2 class="health-section-card-title">Selected day</h2>
+                <p id="vitalsSelectedDate" class="health-section-card-subtitle">Choose a point on the chart.</p>
+            </div>
+        </div>
+        <div id="vitalsSelectedStatus" class="health-activity-day-status" role="status"></div>
+        <div class="health-sleep-selected-grid">
+            <div><span>Resting heart rate</span><strong id="vitalsSelectedRestingHeartRate">—</strong></div>
+            <div><span>Heart rate variability</span><strong id="vitalsSelectedHRV">—</strong></div>
+            <div><span>Zone 1</span><strong id="vitalsSelectedZone1">—</strong></div>
+            <div><span>Zone 2</span><strong id="vitalsSelectedZone2">—</strong></div>
+            <div><span>Zone 3</span><strong id="vitalsSelectedZone3">—</strong></div>
+            <div><span>Zone 4</span><strong id="vitalsSelectedZone4">—</strong></div>
+            <div><span>Zone 5</span><strong id="vitalsSelectedZone5">—</strong></div>
+        </div>
+    </article>
+
+</section>
+
 {{else}}
 
 <section class="page-section health-page">

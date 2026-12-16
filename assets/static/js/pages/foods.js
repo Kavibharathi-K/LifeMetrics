@@ -9,8 +9,6 @@ async function loadFoods(){
         const foods =
         await getFoods()
 
-        console.log("foods:", foods)
-
         const tableBody =
         document.querySelector(
             "#foodTable tbody"
@@ -19,34 +17,28 @@ async function loadFoods(){
         tableBody.innerHTML = ""
 
         foods.forEach(food => {
+            const row = document.createElement("tr")
+            const values = [
+                food.name,
+                `${food.base_quantity} ${food.measurement_type}`,
+                food.calories || 0,
+                food.protein || 0,
+                food.carbs || 0,
+                food.fat || 0,
+                food.fiber || 0
+            ]
 
-            const row = `
+            values.forEach(value => {
+                const cell = document.createElement("td")
+                cell.textContent = value
+                row.appendChild(cell)
+            })
 
-                <tr>
-
-                    <td>${food.name}</td>
-
-                    <td>
-                        ${food.base_quantity}
-                        ${food.measurement_type}
-                    </td>
-
-                    <td>${food.calories || 0}</td>
-
-                    <td>${food.protein || 0}</td>
-
-                    <td>${food.carbs || 0}</td>
-
-                    <td>${food.fat || 0}</td>
-                    <td>${food.fiber || 0}</td>
-
-                </tr>
-
-            `
-
-            tableBody.innerHTML += row
-
+            tableBody.appendChild(row)
         })
+
+        setFoodPageMessage("")
+        return true
 
     }
     catch(error){
@@ -55,6 +47,11 @@ async function loadFoods(){
             "Error loading foods:",
             error
         )
+        setFoodPageMessage(
+            error.message || "Unable to load foods.",
+            "error"
+        )
+        return false
 
     }
 
@@ -125,6 +122,10 @@ function closeAddFoodModal() {
         "foodSearchResults"
     ).innerHTML = ""
 
+    document.getElementById(
+        "foodSearchMsg"
+    ).textContent = ""
+
     selectedFood = null
 
     document.getElementById(
@@ -147,6 +148,16 @@ function initializeFoodSearch() {
     input.addEventListener(
         "input",
         function(){
+            selectedFood = null
+            document.getElementById(
+                "submitFoodBtn"
+            ).disabled = true
+            document.getElementById(
+                "foodSearchResults"
+            ).innerHTML = ""
+            document.getElementById(
+                "foodSearchMsg"
+            ).textContent = ""
 
             clearTimeout(
                 debounceTimer
@@ -199,6 +210,10 @@ async function searchFoods(query){
         console.error(
             error
         )
+        document.getElementById(
+            "foodSearchMsg"
+        ).textContent =
+        error.message || "Food search failed."
 
     }
 
@@ -212,6 +227,14 @@ function renderSearchResults(){
     )
 
     container.innerHTML = ""
+
+    if(searchResults.length === 0){
+        const empty =
+        document.createElement("div")
+        empty.textContent = "No matching foods found."
+        container.appendChild(empty)
+        return
+    }
 
     searchResults.forEach(
         (
@@ -227,25 +250,18 @@ function renderSearchResults(){
             div.className =
             "food-search-item"
 
-            div.innerHTML = `
+            const name =
+            document.createElement("strong")
+            name.textContent = food.name
 
-                <strong>
-                    ${food.name}
-                </strong>
+            const details =
+            document.createElement("div")
+            details.textContent =
+                `${food.calories} kcal | ${food.protein} P | ` +
+                `${food.carbs} C | ${food.fat} F`
 
-                <div>
-
-                    ${food.calories} kcal |
-
-                    ${food.protein} P |
-
-                    ${food.carbs} C |
-
-                    ${food.fat} F
-
-                </div>
-
-            `
+            div.appendChild(name)
+            div.appendChild(details)
 
             div.onclick =
             () => selectFood(
@@ -302,16 +318,18 @@ function selectFood(index){
 
 async function submitSelectedFood() {
 
-    console.log("selectedFood", selectedFood);
+    if(!selectedFood){
+        return
+    }
 
-    const response = await fetch("/foods/addfood", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
+    const button =
+    document.getElementById("submitFoodBtn")
+    button.disabled = true
+
+    try{
+        await createFood({
             name: selectedFood.name,
-            measurement_type: "gram",
+            measurement_type: selectedFood.measurement_type,
             base_quantity: selectedFood.base_quantity,
             calories: selectedFood.calories,
             protein: selectedFood.protein,
@@ -319,11 +337,42 @@ async function submitSelectedFood() {
             fat: selectedFood.fat,
             fiber: selectedFood.fiber
         })
-    });
 
-    const data = await response.json();
+        closeAddFoodModal()
+        const refreshed = await loadFoods()
+        if(refreshed){
+            setFoodPageMessage(
+                "Food added successfully.",
+                "success"
+            )
+        }
+    }
+    catch(error){
+        document.getElementById(
+            "foodSearchMsg"
+        ).textContent =
+        error.message || "Unable to add this food."
+        button.disabled = false
+    }
+}
 
-    console.log(data);
+
+function setFoodPageMessage(message, type = ""){
+
+    const element =
+    document.getElementById("foodsPageMessage")
+
+    if(!element){
+        return
+    }
+
+    element.textContent = message
+    element.className = "page-message"
+
+    if(type){
+        element.classList.add(type)
+    }
+
 }
 
 document.addEventListener(

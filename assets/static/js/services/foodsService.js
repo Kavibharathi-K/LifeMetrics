@@ -4,21 +4,21 @@ async function getFoods(){
 
 }
 
-async function searchUSDAFoods(query) {
 
-    const response =
-    await fetch(
-        `/usda/searchfoods?query=${encodeURIComponent(query)}`
+async function createFood(food){
+
+    return apiPost(
+        "/foods/addfood",
+        food
     )
 
-    if(!response.ok){
+}
 
-        throw new Error(
-            "Failed to search foods"
-        )
 
-    }
+async function searchUSDAFoods(query) {
 
-    return await response.json()
+    return apiGet(
+        `/usda/searchfoods?query=${encodeURIComponent(query)}`
+    )
 
 }

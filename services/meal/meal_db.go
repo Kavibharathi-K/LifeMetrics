@@ -3,7 +3,6 @@ package meal
 import (
 	"context"
 	"math"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,11 +15,9 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{DB: db}
 }
 
-func (r *Repository) GetTodayNutrition(ctx context.Context, userID int64) ([]TodayNutrition, error) {
-	today := time.Now().Format("2006-01-02")
-
+func (r *Repository) GetTodayNutrition(ctx context.Context, userID int64, date string) ([]TodayNutrition, error) {
 	query := `select * from get_today_nutrition($1, $2)`
-	rows, err := r.DB.Query(ctx, query, userID, today)
+	rows, err := r.DB.Query(ctx, query, userID, date)
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Kavibharathi-K/lifemetrics/services/auth"
+	"github.com/Kavibharathi-K/lifemetrics/services/timezone"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -37,8 +38,16 @@ func (h *Handler) GetTodayNutrition(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	var todayMeals []TodayNutrition
-	todayMeals, err = h.Repo.GetTodayNutrition(r.Context(), userID)
+	date, err := timezone.CurrentDateInTimezone(
+		r.URL.Query().Get("time_zone"),
+		time.Now(),
+	)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	todayMeals, err := h.Repo.GetTodayNutrition(r.Context(), userID, date)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -60,10 +69,17 @@ func (h *Handler) GetMealsByDate(w http.ResponseWriter, r *http.Request) {
 	date := r.URL.Query().Get("date")
 
 	if date == "" {
-
-		date =
-			time.Now().
-				Format("2006-01-02")
+		date, err = timezone.CurrentDateInTimezone(
+			r.URL.Query().Get("time_zone"),
+			time.Now(),
+		)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	} else if parsedDate, parseErr := time.Parse("2006-01-02", date); parseErr != nil || parsedDate.Format("2006-01-02") != date {
+		http.Error(w, "date must use YYYY-MM-DD format", http.StatusBadRequest)
+		return
 	}
 
 	response, err :=

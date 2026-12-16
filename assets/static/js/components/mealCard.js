@@ -39,21 +39,19 @@ function renderMealCard(title, meal){
         hero.className =
         "meal-hero"
 
-        hero.innerHTML = `
+        const heroValue =
+        document.createElement("div")
+        heroValue.className = "meal-hero-value"
+        heroValue.textContent =
+        Math.round(meal.totals.calories).toString()
 
-            <div class="meal-hero-value">
+        const heroLabel =
+        document.createElement("div")
+        heroLabel.className = "meal-hero-label"
+        heroLabel.textContent = "kcal today"
 
-                ${Math.round(meal.totals.calories)}
-
-            </div>
-
-            <div class="meal-hero-label">
-
-                kcal today
-
-            </div>
-
-        `
+        hero.appendChild(heroValue)
+        hero.appendChild(heroLabel)
 
         /*
         if no foods
@@ -61,11 +59,11 @@ function renderMealCard(title, meal){
 
         if(!meal.foods || meal.foods.length === 0){
 
-            list.innerHTML =
-
-            `<div class="meal-empty">
-                No foods added yet
-            </div>`
+            const empty =
+            document.createElement("div")
+            empty.className = "meal-empty"
+            empty.textContent = "No foods added yet"
+            list.appendChild(empty)
 
         }
 
@@ -85,32 +83,31 @@ function renderMealCard(title, meal){
                 "meal-food-row"
 
 
-                row.innerHTML = `
+                const details =
+                document.createElement("div")
 
-                    <div>
+                const name =
+                document.createElement("div")
+                name.className = "meal-food-name"
+                name.textContent = food.name
 
-                        <div class="meal-food-name">
+                const quantity =
+                document.createElement("div")
+                quantity.className = "meal-food-qty"
+                quantity.textContent =
+                    `${food.quantity} ${food.unit}`
 
-                            ${food.name}
+                details.appendChild(name)
+                details.appendChild(quantity)
 
-                        </div>
+                const calories =
+                document.createElement("div")
+                calories.className = "meal-food-cal"
+                calories.textContent =
+                    `${Math.round(food.calories)} kcal`
 
-                        <div class="meal-food-qty">
-
-                            ${food.quantity} ${food.unit}
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="meal-food-cal">
-
-                        ${Math.round(food.calories)} kcal
-
-                    </div>
-
-                `
+                row.appendChild(details)
+                row.appendChild(calories)
 
 
                 list.appendChild(row)
@@ -131,17 +128,17 @@ function renderMealCard(title, meal){
         total.className =
         "meal-total"
 
-        total.innerHTML = `
+        const totalLabel =
+        document.createElement("div")
+        totalLabel.textContent = "Total Foods"
 
-            <div>Total Foods</div>
+        const totalCount =
+        document.createElement("div")
+        totalCount.textContent =
+            (meal.foods ? meal.foods.length : 0).toString()
 
-            <div>
-
-                ${meal.foods ? meal.foods.length : 0}
-
-            </div>
-
-        `
+        total.appendChild(totalLabel)
+        total.appendChild(totalCount)
 
 
 

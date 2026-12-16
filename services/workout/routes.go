@@ -55,9 +55,7 @@ func (h *Handler) GetWorkoutEmailSettings(
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	userID := int(userID64)
-
-	settings, err := h.Repo.GetWorkoutEmailSettings(r.Context(), userID)
+	settings, err := h.Repo.GetWorkoutEmailSettings(r.Context(), userID64)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeJSON(w, http.StatusOK, WorkoutEmailSettings{})
@@ -81,8 +79,6 @@ func (h *Handler) UpdateWorkoutEmailSettings(
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	userID := int(userID64)
-
 	var request UpdateWorkoutEmailSettingsRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -103,7 +99,7 @@ func (h *Handler) UpdateWorkoutEmailSettings(
 		EmailTime: request.EmailTime,
 	}
 
-	if err := h.Repo.UpdateWorkoutEmailSettings(r.Context(), userID, &settings); err != nil {
+	if err := h.Repo.UpdateWorkoutEmailSettings(r.Context(), userID64, &settings); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update workout email settings")
 		return
 	}

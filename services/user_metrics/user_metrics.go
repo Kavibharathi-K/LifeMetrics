@@ -1,6 +1,9 @@
 package user_metrics
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 var activityMultiplier = map[string]float64{
 	"sedentary":         1.2,
@@ -27,6 +30,7 @@ type UserMetrics struct {
 	ProteinGoal int `json:"protein_goal"`
 	CarbGoal    int `json:"carb_goal"`
 	FatGoal     int `json:"fat_goal"`
+	FiberGoal   int `db:"fiber_goal" json:"fiber_goal"`
 
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 }
@@ -35,7 +39,7 @@ func CalculateMaintenanceCalories(age int, gender string, heightCm float64, weig
 
 	var bmr float64
 
-	if gender == "male" {
+	if strings.EqualFold(strings.TrimSpace(gender), "male") {
 		bmr =
 			10*weightKg +
 				6.25*heightCm -
@@ -51,16 +55,7 @@ func CalculateMaintenanceCalories(age int, gender string, heightCm float64, weig
 				161
 	}
 
-	multiplier := map[string]float64{
-
-		"sedentary":         1.2,
-		"lightly_active":    1.375,
-		"moderately_active": 1.55,
-		"very_active":       1.725,
-		"extra_active":      1.9,
-	}
-
-	return int(bmr * multiplier[activityLevel])
+	return int(bmr * activityMultiplier[strings.ToLower(strings.TrimSpace(activityLevel))])
 }
 
 func CalculateMacros(calories int, proteinRatio float64, carbRatio float64, fatRatio float64) (int, int, int) {

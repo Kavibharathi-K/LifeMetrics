@@ -80,6 +80,34 @@ async function getVitalsHistory(from, to){
 }
 
 
+async function getVitalsTrends(period){
+
+    const query =
+    new URLSearchParams({
+        period
+    })
+
+    return apiGet(
+        `/health/google/get-vitals-trends?${query}`
+    )
+
+}
+
+
+async function getDailyVitals(date){
+
+    const query =
+    new URLSearchParams({
+        date
+    })
+
+    return apiGet(
+        `/health/google/get-daily-vitals?${query}`
+    )
+
+}
+
+
 async function getDailySleep(date){
 
     const query =
@@ -201,6 +229,14 @@ function markGoogleHealthReauthorizationRequired(){
             connect: "healthSleepConnectButton",
             badge: "healthSleepConnectedBadge",
             sync: "healthSleepSyncButton"
+        },
+        {
+            card: "healthVitalsConnectionCard",
+            title: "healthVitalsConnectionTitle",
+            description: "healthVitalsConnectionDescription",
+            connect: "healthVitalsConnectButton",
+            badge: "healthVitalsConnectedBadge",
+            sync: "healthVitalsSyncButton"
         }
     ]
 

@@ -139,4 +139,10 @@ window.onload = function(){
 
     }
 
+    if(subPage === "health-vitals"){
+
+        initializeHealthVitals()
+
+    }
+
 }

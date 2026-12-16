@@ -130,7 +130,7 @@ func (r *Repository) DeleteWorkoutSchedule(
 
 func (r *Repository) GetWorkoutEmailUsers(
 	ctx context.Context,
-) ([]int, error) {
+) ([]int64, error) {
 
 	rows, err := r.DB.Query(ctx, `SELECT * FROM get_workout_email_users()`)
 
@@ -140,11 +140,11 @@ func (r *Repository) GetWorkoutEmailUsers(
 
 	defer rows.Close()
 
-	userIDs := make([]int, 0)
+	userIDs := make([]int64, 0)
 
 	for rows.Next() {
 
-		var userID int
+		var userID int64
 
 		if err := rows.Scan(&userID); err != nil {
 			return nil, err
@@ -162,7 +162,7 @@ func (r *Repository) GetWorkoutEmailUsers(
 
 func (r *Repository) GetWorkoutEmailSettings(
 	ctx context.Context,
-	userID int,
+	userID int64,
 ) (WorkoutEmailSettings, error) {
 
 	var settings WorkoutEmailSettings
@@ -174,7 +174,7 @@ func (r *Repository) GetWorkoutEmailSettings(
 
 func (r *Repository) UpdateWorkoutEmailSettings(
 	ctx context.Context,
-	userID int,
+	userID int64,
 	settings *WorkoutEmailSettings,
 ) error {
 

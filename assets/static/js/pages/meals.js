@@ -30,9 +30,7 @@ function openMealModal(mealType){
     ).innerText =
     "Add food to " + mealType
 
-    document.getElementById(
-        "mealSuccessMsg"
-    ).innerText = ""
+    setMealModalMessage("")
 
     document.getElementById(
         "foodNameInput"
@@ -77,12 +75,12 @@ async function submitMealItem(){
     const foodName =
     document.getElementById(
         "foodNameInput"
-    ).value
+    ).value.trim()
 
     const quantity =
-    document.getElementById(
+    Number(document.getElementById(
         "quantityInput"
-    ).value
+    ).value)
 
     const measurementType =
     document.getElementById(
@@ -90,78 +88,53 @@ async function submitMealItem(){
     ).value
 
 
-    if(!foodName || !quantity){
-
-        alert(
-            "Please enter food name and quantity"
+    if(!foodName || !Number.isFinite(quantity) || quantity <= 0){
+        setMealModalMessage(
+            "Enter a food name and a quantity greater than zero.",
+            "error"
         )
-
         return
-
-    }
-
-
-    const payload = {
-
-        meal_date:
-        new Date()
-        .toISOString()
-        .split('T')[0],
-
-        meal_type:
-        selectedMealType,
-
-        food_name:
-        foodName,
-
-        quantity:
-        parseFloat(quantity),
-
-        measurement_type:
-        measurementType
-
     }
 
 
     try{
 
-        const data =
+        const payload = {
+
+            meal_type:
+            selectedMealType,
+
+            food_name:
+            foodName,
+
+            quantity,
+
+            measurement_type:
+            measurementType,
+
+            time_zone:
+            getUserTimeZone()
+
+        }
+
+
         await addMealItem(payload)
 
-        console.log(
-            "Meal item added:",
-            data
-        )
-
-        const msg =
-        document.getElementById(
-            "mealSuccessMsg"
-        )
-
-        msg.innerText =
-        "Successfully logged meal item"
-
+        closeMealModal()
+        await loadMeals()
         setMealsPageMessage(
             "Food logged successfully.",
             "success"
         )
 
-
-        setTimeout(() => {
-
-            msg.innerText = ""
-
-            closeMealModal()
-
-            loadMeals()
-
-        }, 1200)
-
     }
     catch(err){
 
         console.error(err)
-
+        setMealModalMessage(
+            err.message || "Unable to log this food.",
+            "error"
+        )
     }
 
 }
@@ -171,10 +144,7 @@ async function loadMeals(){
 
     try{
 
-        const today =
-        new Date()
-        .toISOString()
-        .split("T")[0]
+        const today = getUserLocalDate()
 
         const data =
         await getMealsByDate(today)
@@ -206,6 +176,10 @@ async function loadMeals(){
             "Failed loading meals",
             err
         )
+        setMealsPageMessage(
+            err.message || "Unable to load meals.",
+            "error"
+        )
 
     }
 
@@ -228,6 +202,25 @@ function setMealsPageMessage(
 
     element.textContent = message
     element.className = "page-message"
+
+    if(type){
+        element.classList.add(type)
+    }
+
+}
+
+
+function setMealModalMessage(message, type = ""){
+
+    const element =
+    document.getElementById("mealSuccessMsg")
+
+    if(!element){
+        return
+    }
+
+    element.textContent = message
+    element.className = "page-form-error success-msg"
 
     if(type){
         element.classList.add(type)

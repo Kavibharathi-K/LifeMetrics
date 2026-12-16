@@ -1,24 +1,49 @@
 package usda
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
+	"time"
 )
 
-func SearchFoods(query string) ([]FoodSuggestion, error) {
+func SearchFoods(ctx context.Context, query string) ([]FoodSuggestion, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil, fmt.Errorf("food search query is required")
+	}
 
-	apiKey := "cjgdjdoOOnoqf9oDNB6mfAag1SbIGAedyFWf3bGa"
+	apiKey := strings.TrimSpace(os.Getenv("USDA_API_KEY"))
+	if apiKey == "" {
+		return nil, fmt.Errorf("USDA_API_KEY is not configured")
+	}
 
-	endpoint := fmt.Sprintf("https://api.nal.usda.gov/fdc/v1/foods/search?query=%s&dataType=Foundation&dataType=SR%%20Legacy&pageSize=10&api_key=%s", url.QueryEscape(query), apiKey)
+	params := url.Values{}
+	params.Set("query", query)
+	params.Add("dataType", "Foundation")
+	params.Add("dataType", "SR Legacy")
+	params.Set("pageSize", "10")
+	params.Set("api_key", apiKey)
 
-	resp, err := http.Get(endpoint)
+	endpoint := "https://api.nal.usda.gov/fdc/v1/foods/search?" + params.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create USDA search request: %w", err)
+	}
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("USDA search request failed")
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("USDA API returned status %d", resp.StatusCode)
+	}
 
 	var searchResponse SearchResponse
 
@@ -26,7 +51,7 @@ func SearchFoods(query string) ([]FoodSuggestion, error) {
 		return nil, err
 	}
 
-	var suggestions []FoodSuggestion
+	suggestions := make([]FoodSuggestion, 0)
 
 	for _, food := range searchResponse.Foods {
 

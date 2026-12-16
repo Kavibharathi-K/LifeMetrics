@@ -21,6 +21,7 @@ func (r *Repository) AddMealItem(
 	mealDate string,
 	foodName string,
 	quantity float64,
+	measurementType string,
 ) error {
 
 	query := `
@@ -29,11 +30,12 @@ func (r *Repository) AddMealItem(
 			$2,
 			$3,
 			$4,
-			$5
+			$5,
+			$6
 		)
 	`
 
-	_, err := r.DB.Exec(ctx, query, userID, mealType, mealDate, foodName, quantity)
+	_, err := r.DB.Exec(ctx, query, userID, mealType, mealDate, foodName, quantity, measurementType)
 
 	return err
 }

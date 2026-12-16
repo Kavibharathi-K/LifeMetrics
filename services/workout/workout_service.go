@@ -58,7 +58,7 @@ func (s *workoutService) SendTodaysWorkoutEmail() error {
 			continue
 		}
 
-		schedule, err := s.repo.GetWorkoutScheduleByDay(context.Background(), userID, dayOfWeek)
+		schedule, err := s.repo.GetWorkoutScheduleByDay(context.Background(), int(userID), dayOfWeek)
 
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err

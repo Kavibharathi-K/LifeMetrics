@@ -1463,19 +1463,26 @@ function renderHealthActivityComparison(
 
 function getHealthActivityRange(
     period,
-    today
+    selectedDate
 ){
 
     if(period === "month"){
         return {
-            from: addHealthDays(today, -29),
-            to: today
+            from: addHealthDays(selectedDate, -29),
+            to: selectedDate
         }
     }
 
+    const weekday =
+    new Date(`${selectedDate}T00:00:00Z`)
+    .getUTCDay()
+
+    const daysSinceMonday =
+    (weekday + 6) % 7
+
     return {
-        from: addHealthDays(today, -6),
-        to: today
+        from: addHealthDays(selectedDate, -daysSinceMonday),
+        to: selectedDate
     }
 
 }
@@ -1486,13 +1493,15 @@ function getHealthPreviousActivityRange(
     periodName
 ){
 
-    const days =
-    periodName === "week"
-        ? 7
-        : 30
+    if(periodName === "week"){
+        return {
+            from: addHealthDays(period.from, -7),
+            to: addHealthDays(period.to, -7)
+        }
+    }
 
     return {
-        from: addHealthDays(period.from, -days),
+        from: addHealthDays(period.from, -30),
         to: addHealthDays(period.from, -1)
     }
 

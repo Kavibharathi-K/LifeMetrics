@@ -16,7 +16,7 @@ func MapFood(food Food) FoodSuggestion {
 	var suggestion FoodSuggestion
 
 	suggestion.Name = food.Description
-	suggestion.MeasurementType = "g"
+	suggestion.MeasurementType = "gram"
 	suggestion.BaseQuantity = 100
 
 	for _, nutrient := range food.FoodNutrients {

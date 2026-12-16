@@ -58,6 +58,31 @@ type DailyHRVValue struct {
 	DeepSleepRMSSDMilliseconds *float64 `json:"deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds"`
 }
 
+type DailyHeartRateZoneRollupResponse struct {
+	RollupDataPoints []DailyHeartRateZoneRollupDataPoint `json:"rollupDataPoints"`
+}
+
+type DailyHeartRateZoneRollupDataPoint struct {
+	CivilStartTime struct {
+		Date struct {
+			Year  int `json:"year"`
+			Month int `json:"month"`
+			Day   int `json:"day"`
+		} `json:"date"`
+	} `json:"civilStartTime"`
+
+	TimeInHeartRateZone *TimeInHeartRateZoneRollupValue `json:"timeInHeartRateZone"`
+}
+
+type TimeInHeartRateZoneRollupValue struct {
+	TimeInHeartRateZones []HeartRateZoneDuration `json:"timeInHeartRateZones"`
+}
+
+type HeartRateZoneDuration struct {
+	HeartRateZone string `json:"heartRateZone"`
+	Duration      string `json:"duration"`
+}
+
 type VitalsTrendMetrics struct {
 	AverageRestingHeartRateBPM   float64 `json:"average_resting_heart_rate_bpm"`
 	AverageHRVMS                 float64 `json:"average_hrv_ms"`
@@ -173,8 +198,44 @@ func (h *Handler) SyncDailyVitalsData(ctx context.Context, userID int64) error {
 		fmt.Println("No HRV data available for today")
 	}
 
-	if restingHeartRate != nil || hrvMS != nil {
-		if err := h.Repo.UpsertDailyVitals(ctx, userID, today, restingHeartRate, hrvMS, nil, nil, nil, nil, nil); err != nil {
+	zoneResponse, _, err := h.FetchHealthDataWithRetry(
+		ctx,
+		userID,
+		accessToken,
+		"time-in-heart-rate-zone",
+		"dailyRollUp",
+		today,
+	)
+	if err != nil {
+		return fmt.Errorf("fetch daily heart rate zones: %w", err)
+	}
+
+	zoneMinutes, err := parseHeartRateZoneMinutes(zoneResponse, today)
+	if err != nil {
+		return fmt.Errorf("parse daily heart rate zones: %w", err)
+	}
+
+	hasZoneData := false
+	for _, minutes := range zoneMinutes {
+		if minutes != nil {
+			hasZoneData = true
+			break
+		}
+	}
+
+	if restingHeartRate != nil || hrvMS != nil || hasZoneData {
+		if err := h.Repo.UpsertDailyVitals(
+			ctx,
+			userID,
+			today,
+			restingHeartRate,
+			hrvMS,
+			zoneMinutes[0],
+			zoneMinutes[1],
+			zoneMinutes[2],
+			zoneMinutes[3],
+			zoneMinutes[4],
+		); err != nil {
 			return fmt.Errorf("save daily vitals: %w", err)
 		}
 		fmt.Println("Daily vitals saved successfully")
@@ -183,6 +244,52 @@ func (h *Handler) SyncDailyVitalsData(ctx context.Context, userID int64) error {
 	}
 
 	return nil
+}
+
+func parseHeartRateZoneMinutes(response []byte, today time.Time) ([5]*float64, error) {
+	var zones [5]*float64
+	var result DailyHeartRateZoneRollupResponse
+
+	if err := json.Unmarshal(response, &result); err != nil {
+		return zones, err
+	}
+
+	zoneIndexes := map[string]int{
+		"LIGHT":    0,
+		"MODERATE": 1,
+		"VIGOROUS": 2,
+		"PEAK":     3,
+	}
+
+	for _, point := range result.RollupDataPoints {
+		date := point.CivilStartTime.Date
+		if date.Year != today.Year() || date.Month != int(today.Month()) || date.Day != today.Day() {
+			continue
+		}
+		if point.TimeInHeartRateZone == nil {
+			continue
+		}
+
+		for _, zone := range point.TimeInHeartRateZone.TimeInHeartRateZones {
+			index, ok := zoneIndexes[zone.HeartRateZone]
+			if !ok {
+				continue
+			}
+
+			duration, err := time.ParseDuration(zone.Duration)
+			if err != nil {
+				return zones, fmt.Errorf("parse %s duration: %w", zone.HeartRateZone, err)
+			}
+
+			minutes := duration.Minutes()
+			if zones[index] != nil {
+				minutes += *zones[index]
+			}
+			zones[index] = &minutes
+		}
+	}
+
+	return zones, nil
 }
 
 func calculateVitalsTrendMetrics(vitals []DailyVitals) VitalsTrendMetrics {

@@ -254,7 +254,11 @@
 
         <div class="form-group">
             <label for="quantityInput">Quantity</label>
-            <input type="number" id="quantityInput">
+            <input type="number"
+                   id="quantityInput"
+                   min="0.01"
+                   step="any"
+                   required>
         </div>
 
         <div class="form-group">
