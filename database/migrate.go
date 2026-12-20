@@ -41,6 +41,16 @@ func RunMigrations(pool *pgxpool.Pool) error {
 
 func runFolderMigrations(ctx context.Context, pool *pgxpool.Pool, folder string) error {
 
+	if _, err := pool.Exec(ctx, `
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			version VARCHAR(255) PRIMARY KEY,
+			applied_at TIMESTAMP DEFAULT NOW()
+		)
+	`); err != nil {
+		log.Printf("component=migrations event=schema_migrations_bootstrap_failed folder=%s error=%q", folder, err)
+		return err
+	}
+
 	files, err := filepath.Glob(filepath.Join(folder, "*.sql"))
 	if err != nil {
 		log.Printf("component=migrations event=file_glob_failed folder=%s error=%q", folder, err)
