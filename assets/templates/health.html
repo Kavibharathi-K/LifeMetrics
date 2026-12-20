@@ -65,6 +65,18 @@
               hidden>
             Connected
         </span>
+        <label id="healthAutoSyncControl"
+               class="health-auto-sync-control"
+               title="Sync activity, vitals, and sleep every 30 minutes"
+               hidden>
+            <span>Auto&nbsp;sync</span>
+            <input id="healthAutoSyncEnabled"
+                   type="checkbox"
+                   role="switch"
+                   aria-label="Enable automatic health sync every 30 minutes"
+                   disabled>
+            <span class="health-auto-sync-switch" aria-hidden="true"></span>
+        </label>
     </article>
 
     <div class="health-metrics-grid" aria-label="Selected day's health metrics">

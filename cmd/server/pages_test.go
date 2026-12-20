@@ -26,6 +26,7 @@ func TestHealthPagesRender(t *testing.T) {
 	})
 
 	router := chi.NewRouter()
+	router.Get("/", HomePage)
 	router.Get("/health", HealthPage)
 	router.Get("/health/{section}", HealthSectionPage)
 
@@ -35,7 +36,21 @@ func TestHealthPagesRender(t *testing.T) {
 		unexpectedText string
 		orderedText    []string
 	}{
-		{path: "/health", expectedText: "health-day-navigator", unexpectedText: "This section will be available soon."},
+		{
+			path:           "/",
+			expectedText:   "nutrition-dashboard",
+			unexpectedText: "healthAutoSyncEnabled",
+		},
+		{
+			path:           "/health",
+			expectedText:   "healthAutoSyncEnabled",
+			unexpectedText: "This section will be available soon.",
+			orderedText: []string{
+				"healthSyncButton",
+				"healthConnectionCard",
+				"healthAutoSyncEnabled",
+			},
+		},
 		{
 			path:           "/health/activity",
 			expectedText:   "Period comparison",

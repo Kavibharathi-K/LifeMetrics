@@ -6,6 +6,26 @@ async function getGoogleHealthConnection(){
 
 }
 
+async function getHealthAutoSyncSettings(){
+
+    return apiGet(
+        "/health/google/auto-sync"
+    )
+
+}
+
+
+async function setHealthAutoSyncEnabled(enabled){
+
+    return apiPut(
+        "/health/google/auto-sync",
+        {
+            enabled
+        }
+    )
+
+}
+
 
 async function startGoogleHealthConnection(){
 
@@ -265,6 +285,15 @@ function markGoogleHealthReauthorizationRequired(){
             card.classList.remove("is-connected")
         }
     )
+
+    const autoSyncToggle =
+    document.getElementById(
+        "healthAutoSyncEnabled"
+    )
+
+    if(autoSyncToggle){
+        autoSyncToggle.disabled = true
+    }
 
 }
 

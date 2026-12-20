@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Repository struct {
 	DB *pgxpool.Pool
 }
+
+const autoSyncBatchSize = 4
 
 func NewRepository(db *pgxpool.Pool) *Repository {
 	return &Repository{DB: db}
@@ -48,6 +51,118 @@ func (r *Repository) GetHealthConnection(ctx context.Context, userID int64, prov
 	}
 
 	return connection, nil
+}
+
+type AutoSyncSettings struct {
+	Enabled                 bool       `json:"enabled"`
+	LastSyncAt              *time.Time `json:"last_sync_at"`
+	Connected               bool       `json:"connected"`
+	ReauthorizationRequired bool       `json:"reauthorization_required"`
+}
+
+func (r *Repository) GetAutoSyncSettings(ctx context.Context, userID int64) (*AutoSyncSettings, error) {
+	settings := &AutoSyncSettings{}
+	var lastSyncAt pgtype.Timestamptz
+	err := r.DB.QueryRow(ctx, `
+		SELECT COALESCE(settings.enabled, FALSE), settings.last_success_at
+		FROM (SELECT $1::BIGINT AS user_id) requested_user
+		LEFT JOIN health_auto_sync_settings settings
+		  ON settings.user_id = requested_user.user_id
+	`, userID).Scan(&settings.Enabled, &lastSyncAt)
+	if err != nil {
+		return nil, fmt.Errorf("get health auto-sync settings: %w", err)
+	}
+	if lastSyncAt.Valid {
+		settings.LastSyncAt = &lastSyncAt.Time
+	}
+
+	return settings, nil
+}
+
+func (r *Repository) SetAutoSyncEnabled(ctx context.Context, userID int64, enabled bool) (*AutoSyncSettings, error) {
+	settings := &AutoSyncSettings{Enabled: enabled}
+	var lastSyncAt pgtype.Timestamptz
+	err := r.DB.QueryRow(ctx, `
+		INSERT INTO health_auto_sync_settings (user_id, enabled)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE
+		SET enabled = EXCLUDED.enabled,
+		    last_attempt_at = CASE
+		        WHEN EXCLUDED.enabled AND NOT health_auto_sync_settings.enabled THEN NULL
+		        ELSE health_auto_sync_settings.last_attempt_at
+		    END,
+		    updated_at = CURRENT_TIMESTAMP
+		RETURNING last_success_at
+	`, userID, enabled).Scan(&lastSyncAt)
+	if err != nil {
+		return nil, fmt.Errorf("update health auto-sync settings: %w", err)
+	}
+	if lastSyncAt.Valid {
+		settings.LastSyncAt = &lastSyncAt.Time
+	}
+
+	return settings, nil
+}
+
+func (r *Repository) ClaimDueAutoSyncUsers(ctx context.Context) ([]int64, error) {
+	rows, err := r.DB.Query(ctx, `
+		WITH due_users AS (
+			SELECT settings.user_id
+			FROM health_auto_sync_settings settings
+			JOIN health_connections connections
+			  ON connections.user_id = settings.user_id
+			 AND connections.provider = 'google_health'
+			WHERE settings.enabled
+			  AND (
+			      settings.last_attempt_at IS NULL
+			      OR settings.last_attempt_at <= CURRENT_TIMESTAMP - INTERVAL '30 minutes'
+			  )
+			ORDER BY settings.last_attempt_at NULLS FIRST, settings.user_id
+			LIMIT $1
+			FOR UPDATE OF settings SKIP LOCKED
+		)
+		UPDATE health_auto_sync_settings settings
+		SET last_attempt_at = CURRENT_TIMESTAMP,
+		    updated_at = CURRENT_TIMESTAMP
+		FROM due_users
+		WHERE settings.user_id = due_users.user_id
+		RETURNING settings.user_id
+	`, autoSyncBatchSize)
+	if err != nil {
+		return nil, fmt.Errorf("claim due health auto-sync users: %w", err)
+	}
+	defer rows.Close()
+
+	userIDs := make([]int64, 0)
+	for rows.Next() {
+		var userID int64
+		if err := rows.Scan(&userID); err != nil {
+			return nil, fmt.Errorf("scan due health auto-sync user: %w", err)
+		}
+		userIDs = append(userIDs, userID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate due health auto-sync users: %w", err)
+	}
+
+	return userIDs, nil
+}
+
+func (r *Repository) CompleteAutoSync(ctx context.Context, userID int64, succeeded bool) error {
+	_, err := r.DB.Exec(ctx, `
+		UPDATE health_auto_sync_settings
+		SET last_success_at = CASE
+		        WHEN $2 THEN CURRENT_TIMESTAMP
+		        ELSE last_success_at
+		    END,
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE user_id = $1
+	`, userID, succeeded)
+	if err != nil {
+		return fmt.Errorf("complete health auto-sync for user %d: %w", userID, err)
+	}
+
+	return nil
 }
 
 func (r *Repository) UpsertDailyActivity(ctx context.Context, userID int64, activityDate time.Time, steps *int64, distanceMeters *float64, activeEnergyKcal *float64, totalCaloriesKcal *float64, activeMinutes *float64) error {

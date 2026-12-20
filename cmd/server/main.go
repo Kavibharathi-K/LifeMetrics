@@ -43,6 +43,10 @@ func main() {
 	workoutRepo := workout.NewRepository(db)
 	workoutService := workout.NewWorkoutService(workoutRepo, workout.NewEmailService())
 	workout.StartWorkoutScheduler(workoutService)
+	healthHandler := health.NewHandler(health.NewRepository(db))
+	if err := health.StartAutoSyncScheduler(healthHandler); err != nil {
+		log.Fatal(err)
+	}
 
 	log.Println("=======================")
 	log.Println("Life Metrics is running")

@@ -1,6 +1,7 @@
 package health
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -247,6 +248,106 @@ func (h *Handler) GoogleConnectionStatusHandler(w http.ResponseWriter, r *http.R
 	}
 
 	writeJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) AutoSyncSettingsHandler(w http.ResponseWriter, r *http.Request) {
+	userID, err := auth.GetUserID(r.Context())
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		settings, err := h.Repo.GetAutoSyncSettings(r.Context(), userID)
+		if err != nil {
+			log.Printf("Failed to get health auto-sync settings for user %d: %v", userID, err)
+			http.Error(w, "Failed to get health auto-sync settings", http.StatusInternalServerError)
+			return
+		}
+
+		_, err = h.Repo.GetHealthConnection(r.Context(), userID, "google_health")
+		if err == nil {
+			settings.Connected = true
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			log.Printf("Failed to check health connection for user %d: %v", userID, err)
+			http.Error(w, "Failed to check health connection", http.StatusInternalServerError)
+			return
+		}
+
+		writeJSON(w, http.StatusOK, settings)
+
+	case http.MethodPut:
+		var request struct {
+			Enabled *bool `json:"enabled"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Enabled == nil {
+			http.Error(w, "A boolean enabled value is required", http.StatusBadRequest)
+			return
+		}
+
+		var connected, reauthorizationRequired bool
+		if *request.Enabled {
+			var connectionErr error
+			connected, reauthorizationRequired, connectionErr =
+				h.checkGoogleHealthConnection(r.Context(), userID)
+			if connectionErr != nil {
+				log.Printf("Failed to check health connection for user %d: %v", userID, connectionErr)
+				http.Error(w, "Failed to check health connection", http.StatusServiceUnavailable)
+				return
+			}
+			if !connected {
+				if reauthorizationRequired {
+					http.Error(w, "Reconnect Google Health before enabling automatic sync", http.StatusConflict)
+				} else {
+					http.Error(w, "Connect Google Health before enabling automatic sync", http.StatusConflict)
+				}
+				return
+			}
+		} else {
+			_, connectionErr := h.Repo.GetHealthConnection(r.Context(), userID, "google_health")
+			if connectionErr == nil {
+				connected = true
+			} else if !errors.Is(connectionErr, pgx.ErrNoRows) {
+				log.Printf("Failed to check health connection for user %d: %v", userID, connectionErr)
+				http.Error(w, "Failed to check health connection", http.StatusInternalServerError)
+				return
+			}
+		}
+
+		settings, err := h.Repo.SetAutoSyncEnabled(r.Context(), userID, *request.Enabled)
+		if err != nil {
+			log.Printf("Failed to update health auto-sync settings for user %d: %v", userID, err)
+			http.Error(w, "Failed to update health auto-sync settings", http.StatusInternalServerError)
+			return
+		}
+		settings.Connected = connected
+		settings.ReauthorizationRequired = reauthorizationRequired
+		writeJSON(w, http.StatusOK, settings)
+
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (h *Handler) checkGoogleHealthConnection(ctx context.Context, userID int64) (bool, bool, error) {
+	connection, err := h.Repo.GetHealthConnection(ctx, userID, "google_health")
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+
+	if _, err := h.getValidAccessTokenForConnection(ctx, userID, connection); err != nil {
+		var reauthorizationError *GoogleReauthorizationRequiredError
+		if errors.As(err, &reauthorizationError) {
+			return false, true, nil
+		}
+		return false, false, err
+	}
+
+	return true, false, nil
 }
 
 func writeHealthSyncError(w http.ResponseWriter, fallback string, err error) {

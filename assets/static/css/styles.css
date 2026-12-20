@@ -480,6 +480,75 @@ body{
     min-height:190px;
 }
 
+.health-auto-sync-control{
+    position:relative;
+    display:flex;
+    flex-wrap:nowrap;
+    flex-shrink:0;
+    align-items:center;
+    gap:8px;
+    color:var(--text-secondary);
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+}
+
+.health-auto-sync-control > span:first-child{
+    flex-shrink:0;
+    white-space:nowrap;
+}
+
+.health-auto-sync-control[hidden]{
+    display:none;
+}
+
+.health-auto-sync-control input{
+    position:absolute;
+    width:1px;
+    height:1px;
+    opacity:0;
+}
+
+.health-auto-sync-switch{
+    position:relative;
+    width:34px;
+    height:18px;
+    border-radius:999px;
+    background:var(--border-color);
+    transition:background .2s ease;
+}
+
+.health-auto-sync-switch::after{
+    position:absolute;
+    top:2px;
+    left:2px;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:#fff;
+    content:"";
+    transition:transform .2s ease;
+}
+
+.health-auto-sync-control input:checked + .health-auto-sync-switch{
+    background:var(--accent);
+}
+
+.health-auto-sync-control input:checked + .health-auto-sync-switch::after{
+    transform:translateX(16px);
+}
+
+.health-auto-sync-control input:focus-visible + .health-auto-sync-switch{
+    outline:3px solid rgba(37,99,235,.35);
+    outline-offset:3px;
+}
+
+.health-auto-sync-control input:disabled + .health-auto-sync-switch{
+    opacity:.55;
+    cursor:not-allowed;
+}
+
 .stat-card:nth-child(1){
     animation-delay:.04s;
 }
@@ -2313,6 +2382,10 @@ button:disabled{
     .page-form-grid,
     .workout-form-grid{
         grid-template-columns:1fr;
+    }
+
+    .health-auto-sync-control{
+        margin-left:24px;
     }
 
     .workout-day-card,

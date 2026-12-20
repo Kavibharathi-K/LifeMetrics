@@ -1,6 +1,9 @@
 let healthOverviewPeriod = "week"
 let healthOverviewSelectedDate = ""
 let healthOverviewLoadVersion = 0
+let healthConnectionReady = null
+let healthAutoSyncSettingsLoaded = false
+let healthAutoSyncConnectionExists = false
 
 
 function initializeHealthOverview(){
@@ -56,6 +59,8 @@ function initializeHealthOverview(){
         startHealthConnection
     )
 
+    initializeHealthAutoSync()
+
     previousDayButton.addEventListener(
         "click",
         function(){
@@ -93,6 +98,138 @@ function initializeHealthOverview(){
     })
 
     loadHealthOverview()
+
+}
+
+
+function initializeHealthAutoSync(){
+
+    const toggle =
+    document.getElementById(
+        "healthAutoSyncEnabled"
+    )
+
+    if(!toggle){
+        return
+    }
+
+    toggle.disabled = true
+    toggle.addEventListener(
+        "change",
+        async function(){
+
+            const requestedValue =
+            toggle.checked
+
+            toggle.disabled = true
+
+            try{
+
+                const settings =
+                await setHealthAutoSyncEnabled(
+                    requestedValue
+                )
+
+                toggle.checked =
+                settings.enabled
+                healthAutoSyncConnectionExists =
+                settings.connected
+                healthAutoSyncSettingsLoaded = true
+                updateHealthAutoSyncAvailability()
+
+            }
+            catch(error){
+
+                toggle.checked =
+                !requestedValue
+
+                if(error.status === 409){
+                    healthConnectionReady = false
+                }
+                updateHealthAutoSyncAvailability()
+
+                setHealthOverviewMessage(
+                    error.message ||
+                    "Unable to update automatic health sync.",
+                    "error"
+                )
+
+            }
+
+        }
+    )
+
+    loadHealthAutoSyncSettings()
+
+}
+
+
+async function loadHealthAutoSyncSettings(){
+
+    try{
+
+        const settings =
+        await getHealthAutoSyncSettings()
+
+        const toggle =
+        document.getElementById(
+            "healthAutoSyncEnabled"
+        )
+
+        toggle.checked =
+        settings.enabled
+        healthAutoSyncConnectionExists =
+        settings.connected
+        healthAutoSyncSettingsLoaded = true
+        updateHealthAutoSyncAvailability()
+
+    }
+    catch(error){
+
+        document.getElementById(
+            "healthAutoSyncEnabled"
+        ).disabled = true
+
+        setHealthOverviewMessage(
+            error.message ||
+            "Unable to load automatic health sync settings.",
+            "error"
+        )
+
+    }
+
+}
+
+
+function updateHealthAutoSyncAvailability(){
+
+    const toggle =
+    document.getElementById(
+        "healthAutoSyncEnabled"
+    )
+
+    if(!toggle){
+        return
+    }
+
+    const control =
+    document.getElementById(
+        "healthAutoSyncControl"
+    )
+
+    if(!control){
+        toggle.disabled = true
+        return
+    }
+
+    const available =
+    healthAutoSyncSettingsLoaded &&
+    healthAutoSyncConnectionExists &&
+    healthConnectionReady !== false
+
+    control.hidden = !available
+    toggle.disabled =
+    !available
 
 }
 
@@ -427,9 +564,15 @@ async function loadHealthOverview(){
 function renderHealthConnection(connection){
 
     if(isGoogleHealthReauthorizationRequired(connection)){
+        healthConnectionReady = false
+        updateHealthAutoSyncAvailability()
         markGoogleHealthReauthorizationRequired()
         return
     }
+
+    healthConnectionReady =
+    Boolean(connection.connected)
+    updateHealthAutoSyncAvailability()
 
     const title =
     document.getElementById(
@@ -498,6 +641,9 @@ function renderHealthConnection(connection){
 
 
 function renderHealthConnectionError(){
+
+    healthConnectionReady = false
+    updateHealthAutoSyncAvailability()
 
     document.getElementById(
         "healthConnectionTitle"
