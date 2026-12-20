@@ -714,6 +714,9 @@ rollups; vitals use daily resting-HR/HRV reads and a daily heart-rate-zone
 rollup; sleep reads previous-night sessions and stages. Current Google Health
 zone categories map to zones 1–4; zone 5 stays nil when the provider supplies
 no such value.
+Nap sessions are excluded from storage and all sleep totals, charts, trends,
+bedtime/wake-time calculations, and selected-night detail. Only sessions marked
+as main sleep are included.
 
 The `health_sync_runs` table and its add/complete procedures are present, but
 the current manual and automatic sync code does not insert rows there. This is

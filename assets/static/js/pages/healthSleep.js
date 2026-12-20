@@ -898,13 +898,10 @@ function groupHealthSleepHistory(history){
             daily.get(date)
 
             if(session.is_nap){
-                record.nap_asleep +=
-                getHealthSleepSessionAsleep(session)
-                record.hasNap = true
                 return
             }
 
-            if(session.is_main_sleep){
+            if(session.is_main_sleep && !session.is_nap){
                 record.time_asleep +=
                 Number(session.minutes_asleep) || 0
 
@@ -919,14 +916,11 @@ function groupHealthSleepHistory(history){
     daily.forEach(
         record => {
             record.total_sleep =
-            record.time_asleep +
-            record.nap_asleep
+            record.time_asleep
 
             if(!record.hasMainSleep){
                 record.time_asleep = null
                 record.sleep_period = null
-            }
-            if(!record.hasMainSleep && !record.hasNap){
                 record.total_sleep = null
             }
         }
@@ -1009,13 +1003,8 @@ function renderHealthSleepDay(sessions){
     const mainSessions =
     daySessions.filter(
         session =>
-        session.is_main_sleep
-    )
-
-    const napSessions =
-    daySessions.filter(
-        session =>
-        session.is_nap
+        session.is_main_sleep &&
+        !session.is_nap
     )
 
     const status =

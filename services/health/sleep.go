@@ -228,8 +228,14 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 	}
 
 	savedCount := 0
+	skippedNapCount := 0
 	for _, point := range sleepResponse.DataPoints {
 		sleep := point.Sleep
+		if sleep.Metadata.Nap {
+			log.Printf("component=health_sleep event=nap_skipped google_data_point_id=%s", point.Name)
+			skippedNapCount++
+			continue
+		}
 		startTime, err := time.Parse(time.RFC3339, sleep.Interval.StartTime)
 		if err != nil {
 			return fmt.Errorf("parse sleep start time for %s: %w", point.Name, err)
@@ -294,6 +300,7 @@ func (h *Handler) SyncSleepData(ctx context.Context, userID int64) error {
 
 	fmt.Printf("Total sessions returned by API: %d\n", len(sleepResponse.DataPoints))
 	fmt.Printf("Sleep sessions saved: %d\n", savedCount)
+	log.Printf("component=health_sleep event=sleep_sync_completed saved_sessions=%d skipped_naps=%d", savedCount, skippedNapCount)
 	fmt.Printf("Next page token present: %t\n", sleepResponse.NextPageToken != "")
 	return nil
 }
@@ -315,12 +322,9 @@ func CalculateSleepTrends(currentSessions, previousSessions []DailySleepSession,
 			lightSleep   float64
 			remSleep     float64
 			awake        float64
-			napDuration  float64
-			totalSleep   float64
 			bedtime      time.Time
 			wakeTime     time.Time
 			hasMainSleep bool
-			hasNap       bool
 		}
 
 		dailyMap := make(map[string]*dailySleep)
@@ -333,19 +337,12 @@ func CalculateSleepTrends(currentSessions, previousSessions []DailySleepSession,
 			}
 			daily := dailyMap[date]
 
-			if session.IsNap {
-				daily.napDuration += session.MinutesAsleep
-				daily.totalSleep += session.MinutesAsleep
-				daily.hasNap = true
-				continue
-			}
-			if !session.IsMainSleep {
+			if session.IsNap || !session.IsMainSleep {
 				continue
 			}
 
 			daily.mainDuration += session.DurationMinutes
 			daily.timeAsleep += session.MinutesAsleep
-			daily.totalSleep += session.MinutesAsleep
 			daily.hasMainSleep = true
 			for _, stage := range session.Stages {
 				switch stage.Stage {
@@ -378,7 +375,6 @@ func CalculateSleepTrends(currentSessions, previousSessions []DailySleepSession,
 			totalLightSleep   float64
 			totalREMSleep     float64
 			totalAwake        float64
-			totalNapDuration  float64
 			totalSleep        float64
 			bedtimes          []float64
 			wakeTimes         []float64
@@ -400,10 +396,9 @@ func CalculateSleepTrends(currentSessions, previousSessions []DailySleepSession,
 					wakeTimes = append(wakeTimes, float64(daily.wakeTime.Hour()*60+daily.wakeTime.Minute()))
 				}
 			}
-			if daily.hasMainSleep || daily.hasNap {
+			if daily.hasMainSleep {
 				sleepDays++
-				totalNapDuration += daily.napDuration
-				totalSleep += daily.totalSleep
+				totalSleep += daily.timeAsleep
 			}
 		}
 
@@ -420,7 +415,6 @@ func CalculateSleepTrends(currentSessions, previousSessions []DailySleepSession,
 		}
 		if sleepDays > 0 {
 			days := float64(sleepDays)
-			metrics.AverageNapDurationMinutes = totalNapDuration / days
 			metrics.AverageTotalSleepMinutes = totalSleep / days
 		}
 		metrics.DaysWithSleep = sleepDays

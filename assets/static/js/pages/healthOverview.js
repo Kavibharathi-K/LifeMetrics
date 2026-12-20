@@ -710,7 +710,8 @@ function renderHealthMetrics(
     const mainSleepSessions =
     sleepSessions.filter(
         session =>
-        session.is_main_sleep
+        session.is_main_sleep &&
+        !session.is_nap
     )
 
     if(mainSleepSessions.length === 0){
@@ -806,7 +807,8 @@ function renderHealthSleepCard(
     const mainSleepSessions =
     sleepSessions.filter(
         session =>
-        session.is_main_sleep
+        session.is_main_sleep &&
+        !session.is_nap
     )
 
     const stagesBar =
