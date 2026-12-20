@@ -2,16 +2,23 @@ package main
 
 import (
 	"html/template"
+	"log"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
 
 func renderTemplate(w http.ResponseWriter, page string, data interface{}) {
+	log.Printf("component=pages event=render_started page=%s", page)
 
 	tmpl := template.Must(template.ParseFiles("assets/templates/layout.html", "assets/templates/"+page, "assets/templates/partials/navbar.html", "assets/templates/partials/submenu.html", "assets/templates/partials/scripts.html"))
 
-	tmpl.ExecuteTemplate(w, "layout", data)
+	if err := tmpl.ExecuteTemplate(w, "layout", data); err != nil {
+		log.Printf("component=pages event=render_failed page=%s error=%q", page, err)
+		http.Error(w, "failed to render page", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("component=pages event=render_succeeded page=%s", page)
 }
 
 func HomePage(w http.ResponseWriter, r *http.Request) {

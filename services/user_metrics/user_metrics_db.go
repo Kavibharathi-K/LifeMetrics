@@ -2,6 +2,7 @@ package user_metrics
 
 import (
 	"context"
+	"log"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -38,6 +39,11 @@ func (r *Repository) CreateUserMetrics(
 	var id int
 
 	err := r.DB.QueryRow(ctx, query, m.UserId, m.Age, m.Gender, m.HeightCm, m.WeightKg, m.ActivityLevel, m.MaintenanceCalories, m.ProteinGoal, m.CarbGoal, m.FatGoal, m.FiberGoal).Scan(&id)
+	if err != nil {
+		log.Printf("component=user_metrics_db event=create_failed user_id=%d error=%q", m.UserId, err)
+	} else {
+		log.Printf("component=user_metrics_db event=create_succeeded user_id=%d metrics_id=%d", m.UserId, id)
+	}
 
 	return id, err
 }
@@ -55,6 +61,11 @@ func (r *Repository) GetLatestUserMetrics(
 	`
 
 	err := r.DB.QueryRow(ctx, query, userID).Scan(&m.Id, &m.UserId, &m.Age, &m.Gender, &m.HeightCm, &m.WeightKg, &m.ActivityLevel, &m.MaintenanceCalories, &m.ProteinGoal, &m.CarbGoal, &m.FatGoal, &m.FiberGoal, &m.CreatedAt)
+	if err != nil {
+		log.Printf("component=user_metrics_db event=get_latest_failed user_id=%d error=%q", userID, err)
+	} else {
+		log.Printf("component=user_metrics_db event=get_latest_succeeded user_id=%d metrics_id=%d", userID, m.Id)
+	}
 
 	return m, err
 }

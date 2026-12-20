@@ -2,6 +2,7 @@ package meal_item
 
 import (
 	"context"
+	"log"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -36,6 +37,11 @@ func (r *Repository) AddMealItem(
 	`
 
 	_, err := r.DB.Exec(ctx, query, userID, mealType, mealDate, foodName, quantity, measurementType)
+	if err != nil {
+		log.Printf("component=meal_item_db event=add_failed user_id=%d meal_type=%s date=%s error=%q", userID, mealType, mealDate, err)
+	} else {
+		log.Printf("component=meal_item_db event=add_succeeded user_id=%d meal_type=%s date=%s", userID, mealType, mealDate)
+	}
 
 	return err
 }
@@ -70,6 +76,7 @@ func (r *Repository) GetMealItems(
 
 	rows, err := r.DB.Query(ctx, query, userID)
 	if err != nil {
+		log.Printf("component=meal_item_db event=list_failed user_id=%d error=%q", userID, err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -83,6 +90,7 @@ func (r *Repository) GetMealItems(
 		err := rows.Scan(&item.MealItemID, &item.MealID, &item.MealType, &item.FoodID, &item.FoodName, &item.Quantity, &item.Calories, &item.Protein, &item.Carbs, &item.Fat, &item.Fiber, &item.CreatedAt)
 
 		if err != nil {
+			log.Printf("component=meal_item_db event=list_scan_failed user_id=%d error=%q", userID, err)
 			return nil, err
 		}
 
@@ -90,8 +98,10 @@ func (r *Repository) GetMealItems(
 	}
 
 	if err := rows.Err(); err != nil {
+		log.Printf("component=meal_item_db event=list_iteration_failed user_id=%d error=%q", userID, err)
 		return nil, err
 	}
 
+	log.Printf("component=meal_item_db event=list_succeeded user_id=%d count=%d", userID, len(items))
 	return items, nil
 }

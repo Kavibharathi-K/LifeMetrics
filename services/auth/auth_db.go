@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"log"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -23,6 +24,11 @@ func (r *Repository) CreateUser(ctx context.Context, email string, passwordHash 
 	`
 	var id int64
 	err := r.DB.QueryRow(ctx, query, email, passwordHash).Scan(&id)
+	if err != nil {
+		log.Printf("component=auth_db event=create_user_failed error=%q", err)
+	} else {
+		log.Printf("component=auth_db event=create_user_succeeded user_id=%d", id)
+	}
 	return id, err
 }
 
@@ -33,6 +39,11 @@ func (r *Repository) GetUserByEmail(ctx context.Context, email string) (User, er
 	`
 	var user User
 	err := r.DB.QueryRow(ctx, query, email).Scan(&user.ID, &user.Email, &user.PasswordHash, &user.CreatedAt, &user.UpdatedAt)
+	if err != nil {
+		log.Printf("component=auth_db event=get_user_failed error=%q", err)
+	} else {
+		log.Printf("component=auth_db event=get_user_succeeded user_id=%d", user.ID)
+	}
 
 	return user, err
 }

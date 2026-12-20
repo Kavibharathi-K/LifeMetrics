@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -47,8 +48,10 @@ func (r *Repository) GetHealthConnection(ctx context.Context, userID int64, prov
 	connection := &HealthConnection{}
 	err := r.DB.QueryRow(ctx, "SELECT * FROM health_connection_get($1, $2)", userID, provider).Scan(&connection.ProviderUserID, &connection.AccessToken, &connection.RefreshToken, &connection.ExpiresAt)
 	if err != nil {
+		log.Printf("component=health_db event=get_connection_failed user_id=%d provider=%s error=%q", userID, provider, err)
 		return nil, err
 	}
+	log.Printf("component=health_db event=get_connection_succeeded user_id=%d provider=%s", userID, provider)
 
 	return connection, nil
 }

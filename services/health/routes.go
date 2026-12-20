@@ -4,6 +4,7 @@ import (
 	"github.com/Kavibharathi-K/lifemetrics/services/auth"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"log"
 )
 
 type Handler struct {
@@ -15,6 +16,7 @@ func NewHandler(repo *Repository) *Handler {
 }
 
 func RegisterRoutes(r chi.Router, db *pgxpool.Pool) {
+	log.Printf("component=routes event=register_routes service=health")
 
 	repo := NewRepository(db)
 	handler := NewHandler(repo)

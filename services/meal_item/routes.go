@@ -3,6 +3,7 @@ package meal_item
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"math"
 	"net/http"
 	"strings"
@@ -24,6 +25,7 @@ func NewHandler(repo *Repository) *Handler {
 }
 
 func RegisterRoutes(r chi.Router, db *pgxpool.Pool) {
+	log.Printf("component=routes event=register_routes service=meal_item")
 
 	repo := NewRepository(db)
 	handler := NewHandler(repo)

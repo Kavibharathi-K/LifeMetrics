@@ -3,6 +3,7 @@ package usda
 import (
 	"github.com/Kavibharathi-K/lifemetrics/services/auth"
 	"github.com/go-chi/chi/v5"
+	"log"
 )
 
 type Handler struct {
@@ -13,6 +14,7 @@ func NewHandler() *Handler {
 }
 
 func RegisterRoutes(r chi.Router) {
+	log.Printf("component=routes event=register_routes service=usda")
 
 	handler := NewHandler()
 

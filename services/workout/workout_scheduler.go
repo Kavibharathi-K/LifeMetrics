@@ -10,10 +10,10 @@ func StartWorkoutScheduler(service WorkoutService) {
 	c := cron.New()
 
 	_, err := c.AddFunc("* * * * *", func() {
-		log.Println("Running workout scheduler...")
+		log.Printf("component=workout_scheduler event=scheduler_tick")
 
 		if err := service.SendTodaysWorkoutEmail(); err != nil {
-			log.Printf("Workout email failed: %v", err)
+			log.Printf("component=workout_scheduler event=run_failed error=%q", err)
 		}
 	})
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"time"
@@ -56,20 +57,25 @@ func fetchGoogleHealthWithTokenRefresh(
 ) ([]byte, string, error) {
 	body, err := fetch(accessToken)
 	if err == nil {
+		log.Printf("component=google_health event=api_fetch_succeeded")
 		return body, accessToken, nil
 	}
 
 	var apiError *GoogleHealthAPIError
 	if !errors.As(err, &apiError) || apiError.StatusCode != http.StatusUnauthorized {
+		log.Printf("component=google_health event=api_fetch_failed error=%q", err)
 		return nil, accessToken, err
 	}
 
+	log.Printf("component=google_health event=access_token_unauthorized_refreshing")
 	refreshedToken, refreshErr := refresh()
 	if refreshErr != nil {
 		var reauthorizationError *GoogleReauthorizationRequiredError
 		if errors.As(refreshErr, &reauthorizationError) {
+			log.Printf("component=google_health event=reauthorization_required")
 			return nil, "", refreshErr
 		}
+		log.Printf("component=google_health event=token_refresh_failed error=%q", refreshErr)
 		return nil, "", fmt.Errorf(
 			"Google rejected the saved access token (%v) and token refresh failed: %w",
 			err,
@@ -79,13 +85,20 @@ func fetchGoogleHealthWithTokenRefresh(
 
 	body, err = fetch(refreshedToken)
 	if errors.As(err, &apiError) && apiError.StatusCode == http.StatusUnauthorized {
+		log.Printf("component=google_health event=refreshed_token_unauthorized")
 		return nil, "", &GoogleReauthorizationRequiredError{Cause: err}
+	}
+	if err != nil {
+		log.Printf("component=google_health event=api_fetch_after_refresh_failed error=%q", err)
+	} else {
+		log.Printf("component=google_health event=api_fetch_after_refresh_succeeded")
 	}
 
 	return body, refreshedToken, err
 }
 
 func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataType string, action string, today time.Time) ([]byte, error) {
+	log.Printf("component=google_health event=api_request_started data_type=%s action=%s", dataType, action)
 	var (
 		method      string
 		apiURL      string
@@ -173,12 +186,15 @@ func (h *Handler) FetchHealthData(ctx context.Context, accessToken string, dataT
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		log.Printf("component=google_health event=api_request_failed data_type=%s action=%s error=%q", dataType, action, err)
 		return nil, fmt.Errorf("failed to call Google Health API for %s using %s: %w", dataType, action, err)
 	}
 	defer resp.Body.Close()
+	log.Printf("component=google_health event=api_response_received data_type=%s action=%s status=%d", dataType, action, resp.StatusCode)
 
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
+		log.Printf("component=google_health event=response_read_failed data_type=%s action=%s error=%q", dataType, action, err)
 		return nil, fmt.Errorf("failed to read Google Health response for %s: %w", dataType, err)
 	}
 

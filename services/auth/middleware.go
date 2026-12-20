@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -21,6 +22,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		authHeader := r.Header.Get("Authorization")
 
 		if authHeader == "" {
+			log.Printf("component=auth event=middleware_missing_authorization method=%s path=%s", r.Method, r.URL.Path)
 			http.Error(w, "authorization header required", http.StatusUnauthorized)
 			return
 		}
@@ -28,6 +30,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		parts := strings.SplitN(authHeader, " ", 2)
 
 		if len(parts) != 2 || parts[0] != "Bearer" {
+			log.Printf("component=auth event=middleware_invalid_authorization_header method=%s path=%s", r.Method, r.URL.Path)
 			http.Error(w, "invalid authorization header", http.StatusUnauthorized)
 			return
 		}
@@ -37,6 +40,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		secret := os.Getenv("LIFEMETRICS_JWT_SECRET")
 
 		if secret == "" {
+			log.Printf("component=auth event=jwt_secret_missing method=%s path=%s", r.Method, r.URL.Path)
 			http.Error(w, "authentication configuration error", http.StatusInternalServerError)
 			return
 		}
@@ -55,6 +59,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		)
 
 		if err != nil || !token.Valid {
+			log.Printf("component=auth event=jwt_validation_failed method=%s path=%s error=%q", r.Method, r.URL.Path, err)
 			http.Error(w, "invalid or expired token", http.StatusUnauthorized)
 			return
 		}
@@ -62,6 +67,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		claims, ok := token.Claims.(jwt.MapClaims)
 
 		if !ok {
+			log.Printf("component=auth event=jwt_claims_invalid method=%s path=%s", r.Method, r.URL.Path)
 			http.Error(w, "invalid token claims", http.StatusUnauthorized)
 			return
 		}
@@ -69,6 +75,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		userIDFloat, ok := claims["user_id"].(float64)
 
 		if !ok {
+			log.Printf("component=auth event=jwt_user_id_missing method=%s path=%s", r.Method, r.URL.Path)
 			http.Error(w, "invalid user id in token", http.StatusUnauthorized)
 			return
 		}
@@ -76,6 +83,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		userID := int64(userIDFloat)
 
 		ctx := context.WithValue(r.Context(), userIDKey, userID)
+		log.Printf("component=auth event=request_authenticated method=%s path=%s user_id=%d", r.Method, r.URL.Path, userID)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

@@ -2,6 +2,7 @@ package meal
 
 import (
 	"context"
+	"log"
 	"math"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,6 +20,7 @@ func (r *Repository) GetTodayNutrition(ctx context.Context, userID int64, date s
 	query := `select * from get_today_nutrition($1, $2)`
 	rows, err := r.DB.Query(ctx, query, userID, date)
 	if err != nil {
+		log.Printf("component=meal_db event=today_nutrition_failed user_id=%d date=%s error=%q", userID, date, err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -28,10 +30,12 @@ func (r *Repository) GetTodayNutrition(ctx context.Context, userID int64, date s
 		var m TodayNutrition
 		err := rows.Scan(&m.TotalCalories, &m.TotalProtein, &m.TotalCarbs, &m.TotalFat, &m.TotalFiber)
 		if err != nil {
+			log.Printf("component=meal_db event=today_nutrition_scan_failed user_id=%d error=%q", userID, err)
 			return nil, err
 		}
 		meals = append(meals, m)
 	}
+	log.Printf("component=meal_db event=today_nutrition_succeeded user_id=%d date=%s count=%d", userID, date, len(meals))
 	return meals, nil
 
 }
@@ -41,6 +45,7 @@ func (r *Repository) GetMealsByDate(ctx context.Context, userID int64, date stri
 	rows, err := r.DB.Query(ctx, `SELECT * FROM get_meals_by_date($1, $2)`, userID, date)
 
 	if err != nil {
+		log.Printf("component=meal_db event=meals_by_date_failed user_id=%d date=%s error=%q", userID, date, err)
 		return MealsResponse{}, err
 	}
 
@@ -63,6 +68,7 @@ func (r *Repository) GetMealsByDate(ctx context.Context, userID int64, date stri
 		err := rows.Scan(&mealID, &mealType, &totals.Calories, &totals.Protein, &totals.Carbs, &totals.Fat, &totals.Fiber, &item.FoodID, &item.Name, &item.Unit, &item.Quantity, &item.Calories, &item.Protein, &item.Carbs, &item.Fat, &item.Fiber)
 
 		if err != nil {
+			log.Printf("component=meal_db event=meals_by_date_scan_failed user_id=%d date=%s error=%q", userID, date, err)
 			return MealsResponse{}, err
 		}
 
@@ -111,6 +117,7 @@ func (r *Repository) GetMealsByDate(ctx context.Context, userID int64, date stri
 
 	addTotals(&response.DailyTotals, response.Snack.Totals)
 
+	log.Printf("component=meal_db event=meals_by_date_succeeded user_id=%d date=%s", userID, date)
 	return response, nil
 }
 

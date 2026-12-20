@@ -3,6 +3,7 @@ package user_metrics
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -21,6 +22,7 @@ func NewHandler(repo *Repository) *Handler {
 }
 
 func RegisterRoutes(r chi.Router, db *pgxpool.Pool) {
+	log.Printf("component=routes event=register_routes service=user_metrics")
 
 	repo := NewRepository(db)
 	handler := NewHandler(repo)

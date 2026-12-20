@@ -2,6 +2,7 @@ package workout
 
 import (
 	"fmt"
+	"log"
 	"net/smtp"
 	"os"
 	"strings"
@@ -33,6 +34,7 @@ func NewEmailService() EmailService {
 
 func (e *emailService) SendWorkoutEmail(to string, subject string, htmlBody string) error {
 	if e.host == "" || e.port == "" || e.username == "" || e.password == "" || e.fromEmail == "" {
+		log.Printf("component=email event=smtp_configuration_incomplete")
 		return fmt.Errorf("SMTP configuration is incomplete")
 	}
 
@@ -46,5 +48,11 @@ func (e *emailService) SendWorkoutEmail(to string, subject string, htmlBody stri
 	address := e.host + ":" + e.port
 	auth := smtp.PlainAuth("", e.username, e.password, e.host)
 
-	return smtp.SendMail(address, auth, e.fromEmail, []string{to}, []byte(message))
+	err := smtp.SendMail(address, auth, e.fromEmail, []string{to}, []byte(message))
+	if err != nil {
+		log.Printf("component=email event=send_failed recipient_configured=%t subject=%q error=%q", to != "", subject, err)
+		return err
+	}
+	log.Printf("component=email event=send_succeeded subject=%q", subject)
+	return nil
 }
